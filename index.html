@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Lava Orb — Fire v4</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { background: #000; overflow: hidden; font-family: -apple-system, sans-serif; }
+    #info { position: fixed; top: 8px; left: 8px; font: 12px monospace; color: #aaa;
+      background: rgba(0,0,0,0.6); padding: 6px 10px; border-radius: 4px; z-index: 100; }
+    #panel { position: fixed; top: 8px; right: 8px; width: 220px;
+      background: rgba(0,0,0,0.75); padding: 10px; border-radius: 6px;
+      z-index: 100; font-size: 12px; color: #ccc; max-height: calc(100vh - 16px); overflow-y: auto; }
+    #panel label { display: flex; align-items: center; gap: 4px; margin: 2px 0; }
+    #panel input[type=range] { width: 80px; }
+    #panel .section { margin-top: 8px; border-top: 1px solid #333; padding-top: 6px; }
+    #panel .section-head { cursor: pointer; font-weight: 600; color: #f80; user-select: none; }
+    #panel .section-body { overflow: hidden; transition: max-height 0.3s; }
+    #panel .section-body.collapsed { max-height: 0 !important; }
+    #panel .row { display: flex; align-items: center; justify-content: space-between; margin: 2px 0; }
+    #panel .row span { min-width: 28px; text-align: right; font: 11px monospace; color: #8cf; }
+    #panel button { padding: 4px 8px; font-size: 11px; border: 1px solid #555; border-radius: 3px;
+      cursor: pointer; background: #222; color: #ccc; margin: 2px; }
+    #panel button:hover { background: #333; }
+    #panel select { background: #222; color: #ccc; border: 1px solid #555; border-radius: 3px; padding: 2px; font-size: 11px; }
+    canvas#c { display: block; }
+  </style>
+</head>
+<body>
+  <div id="info">Drag & throw the orb<br><span id="dbg"></span></div>
+  <div id="panel">
+    <div style="font-weight:700;margin-bottom:6px;">🔥 Fire Controls</div>
+    <!-- MAIN CONTROLS -->
+    <label><input type="checkbox" id="c-fire" checked> Fire</label>
+    <label><input type="checkbox" id="c-smoke"> Smoke</label>
+    <label><input type="checkbox" id="c-sparks" checked> Sparks</label>
+    <div class="row"><label>Particles</label><input type="range" id="c-count" min="30" max="400" value="329"><span id="v-count">329</span></div>
+    <div class="row"><label>Size</label><input type="range" id="c-size" min="3" max="40" value="13"><span id="v-size">13</span></div>
+    <div class="row"><label>Life</label><input type="range" id="c-life" min="10" max="80" value="40"><span id="v-life">40</span></div>
+    <div class="row"><label>Fade trail</label><input type="range" id="c-fade" min="1" max="20" value="18"><span id="v-fade">.18</span></div>
+    <div class="row"><label>Glow</label><input type="range" id="c-glow" min="0" max="30" value="28"><span id="v-glow">28</span></div>
+    <div class="row"><label>Orb opacity</label><input type="range" id="c-orbop" min="20" max="100" value="55"><span id="v-orbop">55</span></div>
+
+    <!-- ADVANCED (collapsible) -->
+    <div class="section">
+      <div class="section-head" onclick="this.nextElementSibling.classList.toggle('collapsed')">▸ Advanced</div>
+      <div class="section-body collapsed">
+        <div class="row"><label>Spark rate</label><input type="range" id="c-sparkrate" min="0" max="20" value="2"><span id="v-sparkrate">2</span></div>
+        <div class="row"><label>Turbulence</label><input type="range" id="c-turb" min="0" max="20" value="10"><span id="v-turb">1.0</span></div>
+        <div class="row"><label>Taper</label><input type="range" id="c-taper" min="-20" max="30" value="1"><span id="v-taper">0.01</span></div>
+        <div class="row"><label>Height</label><input type="range" id="c-height" min="5" max="50" value="38"><span id="v-height">3.8</span></div>
+        <div class="row"><label>Width</label><input type="range" id="c-width" min="2" max="20" value="20"><span id="v-width">2.0</span></div>
+        <div class="row"><label>Spawn arc °</label><input type="range" id="c-arc" min="30" max="360" value="360"><span id="v-arc">360</span></div>
+        <div class="row"><label>Spawn offset</label><input type="range" id="c-spoff" min="0" max="15" value="6"><span id="v-spoff">0.6</span></div>
+        <div class="row"><label>Buoyancy</label><input type="range" id="c-buoy" min="0" max="15" value="13"><span id="v-buoy">0.13</span></div>
+        <div class="row"><label>Smoke size</label><input type="range" id="c-smsize" min="5" max="40" value="20"><span id="v-smsize">20</span></div>
+        <div class="row"><label>Smoke height</label><input type="range" id="c-smheight" min="10" max="50" value="25"><span id="v-smheight">2.5</span></div>
+        <div class="row"><label>Smoke puff</label><input type="range" id="c-smpuff" min="0" max="20" value="8"><span id="v-smpuff">0.8</span></div>
+      </div>
+    </div>
+
+    <!-- PRESETS -->
+    <div class="section">
+      <div class="section-head">Presets</div>
+      <div style="margin-top:4px;">
+        <button id="btn-reset">Reset</button>
+        <button id="btn-save">Save preset</button>
+        <button id="btn-load">Load preset</button>
+        <input type="file" id="file-load" accept=".json" style="display:none;">
+      </div>
+      <div style="margin-top:4px;">
+        <select id="preset-list" style="width:100%;">
+          <option value="">— built-in —</option>
+          <option value="campfire">Campfire (gentle wrap)</option>
+          <option value="torch">Torch (tall teardrop)</option>
+          <option value="inferno">Inferno (chaotic)</option>
+          <option value="candle">Candle (narrow)</option>
+          <option value="lava">Lava (dense slow)</option>
+          <option value="plasma">Plasma (fast bright)</option>
+        </select>
+        <button id="btn-apply-preset" style="margin-top:2px;">Apply</button>
+      </div>
+    </div>
+  </div>
+
+  <canvas id="c"></canvas>
+  <script>
+  (function() {
+    var C = document.getElementById('c');
+    var X = C.getContext('2d');
+    C.width = window.innerWidth; C.height = window.innerHeight;
+    window.onresize = function() { C.width = window.innerWidth; C.height = window.innerHeight; };
+
+    // ========= DEFAULTS =========
+    var DEFAULTS = {
+      fire:true, smoke:false, sparks:true,
+      maxParticles:329, sparkRate:2, fadeAlpha:0.18,
+      baseSize:13, baseLife:40, turbulence:1.0,
+      taper:0.01, flameHeight:3.8, flameWidth:2.0,
+      spawnArc:360, spawnOffset:0.6, buoyancy:0.13,
+      glowIntensity:28, orbOpacity:55, smokeSize:20,
+      smokeHeight:2.5,   // how far above orb smoke spawns (multiplier of R)
+      smokePuff:0.8      // intermittent "chading" — 0=constant, 1=very puffy
+    };
+
+    var PRESETS = {
+      campfire: { maxParticles:100, baseSize:16, baseLife:45, turbulence:0.6,
+        taper:0, flameHeight:1.5, flameWidth:0.8, spawnArc:360, spawnOffset:0.8,
+        buoyancy:0.04, fadeAlpha:0.07, sparkRate:2, glowIntensity:18, orbOpacity:75, smokeSize:14, smokeHeight:2.5, smokePuff:0.6 },
+      torch: { maxParticles:130, baseSize:11, baseLife:55, turbulence:0.3,
+        taper:0.06, flameHeight:3.2, flameWidth:0.4, spawnArc:200, spawnOffset:0.9,
+        buoyancy:0.06, fadeAlpha:0.04, sparkRate:4, glowIntensity:14, orbOpacity:82, smokeSize:10, smokeHeight:3.0, smokePuff:0.3 },
+      inferno: { maxParticles:350, baseSize:18, baseLife:30, turbulence:1.0,
+        taper:0, flameHeight:2.2, flameWidth:1.1, spawnArc:360, spawnOffset:1.0,
+        buoyancy:0.03, fadeAlpha:0.03, sparkRate:15, glowIntensity:28, orbOpacity:55, smokeSize:20, smokeHeight:2.0, smokePuff:1.0 },
+      candle: { maxParticles:80, baseSize:9, baseLife:55, turbulence:0.2,
+        taper:0.10, flameHeight:3.8, flameWidth:0.25, spawnArc:120, spawnOffset:0.85,
+        buoyancy:0.08, fadeAlpha:0.05, sparkRate:0, glowIntensity:10, orbOpacity:88, smokeSize:7, smokeHeight:3.5, smokePuff:0.5 },
+      lava: { maxParticles:180, baseSize:22, baseLife:50, turbulence:0.5,
+        taper:0, flameHeight:1.2, flameWidth:0.9, spawnArc:360, spawnOffset:0.7,
+        buoyancy:0.02, fadeAlpha:0.04, sparkRate:3, glowIntensity:22, orbOpacity:65, smokeSize:16, smokeHeight:1.5, smokePuff:0.9 },
+      plasma: { maxParticles:250, baseSize:8, baseLife:25, turbulence:0.8,
+        taper:0, flameHeight:2.8, flameWidth:0.7, spawnArc:360, spawnOffset:1.0,
+        buoyancy:0.05, fadeAlpha:0.02, sparkRate:10, glowIntensity:20, orbOpacity:70, smokeSize:8, smokeHeight:2.5, smokePuff:0.2 }
+    };
+
+    var cfg = {}; for (var k in DEFAULTS) cfg[k] = DEFAULTS[k];
+
+    // ========= BIND CONTROLS =========
+    var bindings = [
+      ['c-fire','fire',null,null,'checkbox'],
+      ['c-smoke','smoke',null,null,'checkbox'],
+      ['c-sparks','sparks',null,null,'checkbox'],
+      ['c-count','maxParticles',1,1,'v-count'],
+      ['c-size','baseSize',1,1,'v-size'],
+      ['c-life','baseLife',1,1,'v-life'],
+      ['c-fade','fadeAlpha',0.01,2,'v-fade'],
+      ['c-glow','glowIntensity',1,0,'v-glow'],
+      ['c-orbop','orbOpacity',1,0,'v-orbop'],
+      ['c-sparkrate','sparkRate',1,0,'v-sparkrate'],
+      ['c-turb','turbulence',0.1,1,'v-turb'],
+      ['c-taper','taper',0.01,2,'v-taper'],
+      ['c-height','flameHeight',0.1,1,'v-height'],
+      ['c-width','flameWidth',0.1,1,'v-width'],
+      ['c-arc','spawnArc',1,0,'v-arc'],
+      ['c-spoff','spawnOffset',0.1,1,'v-spoff'],
+      ['c-buoy','buoyancy',0.01,2,'v-buoy'],
+      ['c-smsize','smokeSize',1,0,'v-smsize'],
+      ['c-smheight','smokeHeight',0.1,1,'v-smheight'],
+      ['c-smpuff','smokePuff',0.1,1,'v-smpuff']
+    ];
+
+    function syncUI() {
+      bindings.forEach(function(b) {
+        var el = document.getElementById(b[0]);
+        if (!el) return;
+        if (b[4] === 'checkbox') { el.checked = cfg[b[1]]; return; }
+        el.value = Math.round(cfg[b[1]] / b[2]);
+        var disp = document.getElementById(b[4]);
+        if (disp) disp.textContent = cfg[b[1]].toFixed ? cfg[b[1]].toFixed(b[3]) : cfg[b[1]];
+      });
+    }
+
+    bindings.forEach(function(b) {
+      var el = document.getElementById(b[0]);
+      if (!el) return;
+      el.oninput = el.onchange = function() {
+        if (b[4] === 'checkbox') { cfg[b[1]] = this.checked; return; }
+        cfg[b[1]] = +this.value * b[2];
+        var disp = document.getElementById(b[4]);
+        if (disp) disp.textContent = cfg[b[1]].toFixed(b[3]);
+      };
+    });
+    syncUI();
+
+    // Reset
+    document.getElementById('btn-reset').onclick = function() {
+      for (var k in DEFAULTS) cfg[k] = DEFAULTS[k];
+      syncUI();
+    };
+
+    // Save preset to JSON file
+    document.getElementById('btn-save').onclick = function() {
+      var data = {}; for (var k in cfg) if (typeof cfg[k] !== 'function') data[k] = cfg[k];
+      var blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
+      var a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+      a.download = 'lava-fire-preset-' + Date.now() + '.json'; a.click();
+    };
+
+    // Load preset from JSON file
+    var fileInput = document.getElementById('file-load');
+    document.getElementById('btn-load').onclick = function() { fileInput.click(); };
+    fileInput.onchange = function() {
+      var f = this.files[0]; if (!f) return;
+      var reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          var data = JSON.parse(e.target.result);
+          for (var k in data) if (k in cfg) cfg[k] = data[k];
+          syncUI();
+        } catch(err) { alert('Invalid preset file'); }
+      };
+      reader.readAsText(f);
+      this.value = '';
+    };
+
+    // Built-in presets
+    document.getElementById('btn-apply-preset').onclick = function() {
+      var name = document.getElementById('preset-list').value;
+      if (!name || !PRESETS[name]) return;
+      // Reset to defaults first, then apply preset
+      for (var k in DEFAULTS) cfg[k] = DEFAULTS[k];
+      var p = PRESETS[name];
+      for (var k in p) if (k in cfg) cfg[k] = p[k];
+      syncUI();
+    };
+
+    // ========= ORB STATE =========
+    var R = 28;
+    var ox = C.width / 2, oy = C.height / 2;
+    var vx = 0, vy = 0;
+    var dragging = false, dragOff = {x:0, y:0};
+    var flying = false; var hist = [];
+
+    C.addEventListener('mousedown', function(e) {
+      var dx = e.clientX - ox, dy = e.clientY - oy;
+      if (dx*dx + dy*dy < (R+60)*(R+60)) {
+        dragging = true; flying = false; vx = 0; vy = 0;
+        dragOff.x = dx; dragOff.y = dy;
+        hist = [{x:e.clientX, y:e.clientY, t:Date.now()}];
+      }
+    });
+    document.addEventListener('mousemove', function(e) {
+      if (!dragging) return;
+      ox = e.clientX - dragOff.x; oy = e.clientY - dragOff.y;
+      hist.push({x:e.clientX, y:e.clientY, t:Date.now()});
+      if (hist.length > 6) hist.shift();
+    });
+    document.addEventListener('mouseup', function() {
+      if (!dragging) return; dragging = false;
+      if (hist.length >= 2) {
+        var a = hist[0], b = hist[hist.length-1];
+        var dt = Math.max(1, b.t - a.t);
+        vx = (b.x - a.x) / dt * 16; vy = (b.y - a.y) / dt * 16;
+        if (vx*vx + vy*vy > 1) flying = true;
+      }
+    });
+
+    // ========= PARTICLES =========
+    var fire = [], sparks = [], smoke = [];
+
+    // Proper angle blend via atan2 (avoids wrapping artifacts)
+    function blendAngle(a1, a2, t) {
+      return Math.atan2(
+        Math.sin(a1) * (1 - t) + Math.sin(a2) * t,
+        Math.cos(a1) * (1 - t) + Math.cos(a2) * t
+      );
+    }
+
+    function spawnFire(count) {
+      var speed = Math.sqrt(vx*vx + vy*vy);
+      var trailAngle = Math.atan2(-vy, -vx);
+      var trailBlend = Math.min(1, speed / 8);
+
+      // Flame direction: up at rest, trail when moving (proper angle blend)
+      var flameDir = blendAngle(-Math.PI / 2, trailAngle, trailBlend);
+
+      // Spawn arc
+      var arcRad = cfg.spawnArc / 180 * Math.PI;
+      var arcCenter = flameDir + Math.PI; // spawn opposite to flame direction
+
+      for (var i = 0; i < count; i++) {
+        // Spawn on orb surface within arc
+        var spawnAngle = arcCenter + (Math.random() - 0.5) * arcRad;
+        var spawnR = R * cfg.spawnOffset;
+        var px = ox + Math.cos(spawnAngle) * spawnR;
+        var py = oy + Math.sin(spawnAngle) * spawnR;
+
+        // Velocity direction: blend outward (from surface) + flame direction
+        // Use VECTOR addition, not angle arithmetic
+        var outDx = Math.cos(spawnAngle);  // outward from surface
+        var outDy = Math.sin(spawnAngle);
+        var flameDx = Math.cos(flameDir);  // flame direction
+        var flameDy = Math.sin(flameDir);
+        // At rest: 40% outward + 60% up. Moving: mostly flame direction
+        var restW = 1 - trailBlend;
+        var combDx = (outDx * 0.4 + flameDx * 0.6) * restW + flameDx * trailBlend;
+        var combDy = (outDy * 0.4 + flameDy * 0.6) * restW + flameDy * trailBlend;
+        // Normalize
+        var combLen = Math.sqrt(combDx * combDx + combDy * combDy) || 1;
+        combDx /= combLen; combDy /= combLen;
+        // Add random spread
+        var spread = (Math.random() - 0.5) * (0.6 - trailBlend * 0.3);
+        var cos_s = Math.cos(spread), sin_s = Math.sin(spread);
+        var finalDx = combDx * cos_s - combDy * sin_s;
+        var finalDy = combDx * sin_s + combDy * cos_s;
+
+        var mainSpeed = (1.0 + Math.random() * 2.0) * cfg.flameHeight;
+
+        fire.push({
+          x: px, y: py,
+          vx: finalDx * mainSpeed,
+          vy: finalDy * mainSpeed,
+          // Store flame axis for taper (direction + origin)
+          fax: flameDx, fay: flameDy,
+          life: 0,
+          maxLife: cfg.baseLife + Math.random() * cfg.baseLife * 0.4,
+          size: cfg.baseSize * (0.4 + Math.random() * 0.7)
+        });
+      }
+    }
+
+    function spawnSparks(count) {
+      var speed = Math.sqrt(vx*vx + vy*vy);
+      var ta = Math.atan2(-vy, -vx);
+      var blend = Math.min(1, speed / 6);
+      for (var i = 0; i < count; i++) {
+        var angle = ta * blend + (-Math.PI/2) * (1 - blend) + (Math.random()-0.5) * Math.PI * (0.8 - blend*0.4);
+        var spd = 4 + Math.random() * 6 + speed * 0.5;
+        sparks.push({
+          x: ox + (Math.random()-0.5) * R * 0.5,
+          y: oy + (Math.random()-0.5) * R * 0.3,
+          vx: Math.cos(angle) * spd, vy: Math.sin(angle) * spd,
+          life: 15 + Math.random() * 15, size: 1 + Math.random() * 2
+        });
+      }
+    }
+
+    var _smokeAccum = 0; // accumulator for intermittent puffing
+
+    function spawnSmoke(count) {
+      var speed = Math.sqrt(vx*vx + vy*vy);
+      var trailBlend = Math.min(1, speed / 8);
+      var flameDir = blendAngle(-Math.PI / 2, Math.atan2(-vy, -vx), trailBlend);
+
+      // Smoke spawns at the TIP of the flame (above/beyond orb along flame direction)
+      var tipDist = R * cfg.smokeHeight;
+
+      for (var i = 0; i < count; i++) {
+        var sx = ox + Math.cos(flameDir) * tipDist + (Math.random()-0.5) * R * 0.4;
+        var sy = oy + Math.sin(flameDir) * tipDist + (Math.random()-0.5) * R * 0.4;
+
+        // Velocity: always rises (buoyancy) + slight drift from flame direction
+        // When moving: continues along flame dir then curves upward
+        var upBias = 0.7; // how much to go up vs continue flame dir
+        var svx = Math.cos(flameDir) * 0.3 * (1-upBias) + (Math.random()-0.5) * 0.15;
+        var svy = -0.8 - Math.random() * 0.6; // always rises
+
+        // Wispy: small starting size, grows as it rises
+        var startSize = cfg.smokeSize * (0.3 + Math.random() * 0.4);
+
+        smoke.push({ x:sx, y:sy, vx:svx, vy:svy,
+          size: startSize,
+          life: 1.0,
+          alpha: 0.15 + Math.random() * 0.12 // subtle, not in-your-face
+        });
+      }
+    }
+
+    // ========= MAIN LOOP =========
+    var _dt = 1, _lt = 0, _fps = 60, _fc = 0, _ft = 0;
+
+    function loop(ts) {
+      if (_lt > 0) _dt = Math.min((ts - _lt) / 16.667, 3);
+      _lt = ts;
+      _fc++; if (ts - _ft > 500) { _fps = Math.round(_fc * 1000 / (ts - _ft)); _fc = 0; _ft = ts; }
+
+      // Physics
+      if (flying && !dragging) {
+        vy += 0.15 * _dt; vx *= Math.pow(0.998, _dt);
+        ox += vx * _dt; oy += vy * _dt;
+        if (oy > C.height - R) { oy = C.height - R; vy = -vy * 0.55; if (Math.abs(vy) < 0.5) { flying = false; vx = vy = 0; } }
+        if (oy < R) { oy = R; vy = -vy * 0.55; }
+        if (ox < R) { ox = R; vx = -vx * 0.55; }
+        if (ox > C.width - R) { ox = C.width - R; vx = -vx * 0.55; }
+      }
+      if (dragging && hist.length >= 2) {
+        var a = hist[hist.length-2], b = hist[hist.length-1];
+        var dt2 = Math.max(1, b.t - a.t);
+        vx = (b.x - a.x) / dt2 * 16; vy = (b.y - a.y) / dt2 * 16;
+      }
+      if (!dragging && !flying) { vx *= 0.92; vy *= 0.92; }
+
+      var speed = Math.sqrt(vx*vx + vy*vy);
+
+      // Spawn
+      if (cfg.fire) {
+        var rate = Math.max(3, 8 + speed * 2);
+        if (fire.length < cfg.maxParticles) spawnFire(Math.min(rate, cfg.maxParticles - fire.length));
+      }
+      if (cfg.sparks && cfg.sparkRate > 0 && Math.random() < cfg.sparkRate / 100 + speed * 0.02)
+        spawnSparks(1 + Math.floor(speed * 0.2));
+      if (cfg.smoke) {
+        // Intermittent puffing: smokePuff controls how "bursty" the smoke is
+        // 0 = steady stream, 1 = big puffs with pauses
+        _smokeAccum += _dt;
+        var puffCycle = 30 + cfg.smokePuff * 40; // frames per puff cycle
+        var puffPhase = (_smokeAccum % puffCycle) / puffCycle; // 0..1
+        // Sine wave: spawn rate peaks at phase 0.25, zero at phase 0.75
+        var puffRate = cfg.smokePuff > 0.05
+          ? Math.max(0, Math.sin(puffPhase * Math.PI * 2) * 0.5 + 0.5)
+          : 1; // constant if puff ≈ 0
+        if (Math.random() < 0.12 * puffRate + 0.03) {
+          var burstCount = puffRate > 0.7 ? 2 : 1; // burst during peak
+          spawnSmoke(burstCount);
+        }
+      }
+
+      // ====== RENDER ======
+      X.globalCompositeOperation = 'source-over';
+      X.fillStyle = 'rgba(0,0,0,' + cfg.fadeAlpha + ')';
+      X.fillRect(0, 0, C.width, C.height);
+
+      X.globalCompositeOperation = 'lighter';
+
+      // --- Fire ---
+      for (var i = fire.length - 1; i >= 0; i--) {
+        var p = fire[i];
+        p.x += p.vx * _dt;
+        p.y += p.vy * _dt;
+        p.vy -= cfg.buoyancy * _dt;
+        p.vx += (Math.random() - 0.5) * cfg.turbulence * _dt;
+        p.vy += (Math.random() - 0.5) * cfg.turbulence * 0.3 * _dt;
+
+        // Taper force: pull toward flame axis (computed in real-time)
+        if (cfg.taper !== 0 && p.fax !== undefined) {
+          // Perpendicular distance from flame axis passing through orb center
+          var relX = p.x - ox, relY = p.y - oy;
+          // Cross product gives signed perpendicular distance
+          var perpDist = relX * (-p.fay) + relY * p.fax;
+          // Force direction: perpendicular to flame axis, toward it
+          p.vx -= perpDist * cfg.taper * (-p.fay) * _dt;
+          p.vy -= perpDist * cfg.taper * p.fax * _dt;
+        }
+
+        p.life += _dt;
+        if (p.life >= p.maxLife) { fire.splice(i, 1); continue; }
+
+        var t = p.life / p.maxLife;
+        var inv = 1 - t;
+
+        // Size profile: if taper active, grow then shrink; otherwise just shrink
+        var sz;
+        if (cfg.taper > 0.01) {
+          var sp = t < 0.3 ? (0.5 + t / 0.3 * 0.5) : (1.0 - (t - 0.3) / 0.7 * 0.7);
+          sz = p.size * sp;
+        } else {
+          sz = p.size * (0.3 + inv * 0.7);
+        }
+        if (sz < 0.5) { fire.splice(i, 1); continue; }
+
+        var r = Math.min(255, 260 - t * 180);
+        var g = Math.min(255, 180 * inv * inv);
+        var b2 = Math.min(255, 80 * inv * inv * inv);
+        var alpha = inv * inv * 0.5;
+
+        var grad = X.createRadialGradient(p.x, p.y, 0, p.x, p.y, sz);
+        grad.addColorStop(0, 'rgba(' + ~~r + ',' + ~~g + ',' + ~~b2 + ',' + alpha.toFixed(3) + ')');
+        grad.addColorStop(0.4, 'rgba(' + ~~(r*0.8) + ',' + ~~(g*0.6) + ',0,' + (alpha*0.6).toFixed(3) + ')');
+        grad.addColorStop(1, 'rgba(' + ~~(r*0.4) + ',0,0,0)');
+        X.fillStyle = grad;
+        X.beginPath(); X.arc(p.x, p.y, sz, 0, Math.PI * 2); X.fill();
+      }
+
+      // --- Sparks ---
+      for (var i = sparks.length - 1; i >= 0; i--) {
+        var s = sparks[i];
+        s.x += s.vx * _dt; s.y += s.vy * _dt;
+        s.vy -= 0.05 * _dt; s.vx *= 0.98; s.life -= _dt;
+        if (s.life <= 0) { sparks.splice(i, 1); continue; }
+        var a = Math.min(1, s.life / 10);
+        X.fillStyle = 'rgba(255,220,100,' + a.toFixed(2) + ')';
+        X.fillRect(s.x - s.size/2, s.y - s.size/2, s.size, s.size);
+      }
+
+      // --- Smoke (wispy, rises from flame tip) ---
+      X.globalCompositeOperation = 'source-over';
+      for (var i = smoke.length - 1; i >= 0; i--) {
+        var m = smoke[i];
+        m.x += m.vx * _dt;
+        m.y += m.vy * _dt;
+        m.vy -= 0.01 * _dt;  // slight upward acceleration (hot air)
+        m.vx += (Math.random()-0.5) * 0.04 * _dt;  // gentle turbulence
+        m.vx *= 0.995;  // slow horizontal drift decay
+        // Grow as it rises — wispy expanding smoke
+        m.size += (0.2 + m.size * 0.008) * _dt;
+        m.life -= 0.01 * _dt;
+        if (m.life <= 0) { smoke.splice(i, 1); continue; }
+
+        // Color: starts dark (near fire), fades to lighter gray, then transparent
+        var t = 1 - m.life; // 0=new, 1=dead
+        var gray = 30 + t * 50; // dark → medium gray
+        var alpha = m.alpha * m.life * (t < 0.1 ? t / 0.1 : 1); // fade in briefly, then fade out
+        if (alpha < 0.005) { smoke.splice(i, 1); continue; }
+
+        var grad = X.createRadialGradient(m.x, m.y, 0, m.x, m.y, m.size);
+        grad.addColorStop(0, 'rgba(' + ~~gray + ',' + ~~gray + ',' + ~~(gray+3) + ',' + alpha.toFixed(3) + ')');
+        grad.addColorStop(0.6, 'rgba(' + ~~gray + ',' + ~~gray + ',' + ~~(gray+3) + ',' + (alpha*0.4).toFixed(3) + ')');
+        grad.addColorStop(1, 'rgba(' + ~~gray + ',' + ~~gray + ',' + ~~(gray+3) + ',0)');
+        X.fillStyle = grad;
+        X.beginPath(); X.arc(m.x, m.y, m.size, 0, Math.PI * 2); X.fill();
+      }
+
+      // --- Glow envelope ---
+      X.globalCompositeOperation = 'lighter';
+      var gi = cfg.glowIntensity / 15;
+      var glowR = R * 2.5;
+      var ag = X.createRadialGradient(ox, oy, R * 0.3, ox, oy, glowR);
+      ag.addColorStop(0, 'rgba(255,120,30,' + (0.25 * gi).toFixed(3) + ')');
+      ag.addColorStop(0.3, 'rgba(255,80,10,' + (0.12 * gi).toFixed(3) + ')');
+      ag.addColorStop(0.6, 'rgba(200,40,0,' + (0.05 * gi).toFixed(3) + ')');
+      ag.addColorStop(1, 'rgba(100,10,0,0)');
+      X.fillStyle = ag;
+      X.beginPath(); X.arc(ox, oy, glowR, 0, Math.PI * 2); X.fill();
+
+      // --- Orb ---
+      X.globalCompositeOperation = 'source-over';
+      var oa = cfg.orbOpacity / 100;
+      X.beginPath(); X.arc(ox, oy, R, 0, Math.PI * 2);
+      var og = X.createRadialGradient(ox - R*0.3, oy - R*0.3, 0, ox, oy, R);
+      og.addColorStop(0, 'rgba(70,35,30,' + (oa*0.95).toFixed(2) + ')');
+      og.addColorStop(0.7, 'rgba(40,15,10,' + oa.toFixed(2) + ')');
+      og.addColorStop(1, 'rgba(20,8,5,' + (oa*0.75).toFixed(2) + ')');
+      X.fillStyle = og; X.fill();
+      // Rim
+      X.beginPath(); X.arc(ox, oy, R, 0, Math.PI * 2);
+      var rg = X.createRadialGradient(ox, oy, R*0.75, ox, oy, R+4);
+      rg.addColorStop(0, 'rgba(255,100,20,0)');
+      rg.addColorStop(0.7, 'rgba(255,120,40,0.5)');
+      rg.addColorStop(1, 'rgba(255,60,10,0)');
+      X.fillStyle = rg; X.fill();
+
+      // Debug
+      document.getElementById('dbg').textContent =
+        _fps + ' fps | spd=' + speed.toFixed(1) +
+        ' | f=' + fire.length + ' sp=' + sparks.length + ' sm=' + smoke.length;
+
+      requestAnimationFrame(loop);
+    }
+
+    X.fillStyle = '#000'; X.fillRect(0, 0, C.width, C.height);
+    requestAnimationFrame(loop);
+  })();
+  </script>
+</body>
+</html>
