@@ -32,7 +32,8 @@
     <div style="font-weight:700;margin-bottom:6px;">🔥 Fire Controls</div>
     <!-- MAIN CONTROLS -->
     <label><input type="checkbox" id="c-fire" checked> Fire</label>
-    <label><input type="checkbox" id="c-smoke"> Smoke</label>
+    <label><input type="checkbox" id="c-smoke-move" checked> Smoke (moving)</label>
+    <label><input type="checkbox" id="c-smoke-idle"> Smoke (idle)</label>
     <label><input type="checkbox" id="c-sparks" checked> Sparks</label>
     <div class="row"><label>Particles</label><input type="range" id="c-count" min="30" max="400" value="329"><span id="v-count">329</span></div>
     <div class="row"><label>Size</label><input type="range" id="c-size" min="3" max="40" value="13"><span id="v-size">13</span></div>
@@ -93,7 +94,7 @@
 
     // ========= DEFAULTS =========
     var DEFAULTS = {
-      fire:true, smoke:false, sparks:true,
+      fire:true, smokeMove:true, smokeIdle:false, sparks:true,
       maxParticles:329, sparkRate:2, fadeAlpha:0.18,
       baseSize:13, baseLife:40, turbulence:1.0,
       taper:0.01, flameHeight:3.8, flameWidth:2.0,
@@ -129,7 +130,8 @@
     // ========= BIND CONTROLS =========
     var bindings = [
       ['c-fire','fire',null,null,'checkbox'],
-      ['c-smoke','smoke',null,null,'checkbox'],
+      ['c-smoke-move','smokeMove',null,null,'checkbox'],
+      ['c-smoke-idle','smokeIdle',null,null,'checkbox'],
       ['c-sparks','sparks',null,null,'checkbox'],
       ['c-count','maxParticles',1,1,'v-count'],
       ['c-size','baseSize',1,1,'v-size'],
@@ -390,19 +392,17 @@
       }
       if (cfg.sparks && cfg.sparkRate > 0 && Math.random() < cfg.sparkRate / 100 + speed * 0.02)
         spawnSparks(1 + Math.floor(speed * 0.2));
-      if (cfg.smoke) {
-        // Intermittent puffing: smokePuff controls how "bursty" the smoke is
-        // 0 = steady stream, 1 = big puffs with pauses
+      // Smoke: separate idle vs moving
+      var smokeActive = (speed > 1.5 && cfg.smokeMove) || (speed <= 1.5 && cfg.smokeIdle);
+      if (smokeActive) {
         _smokeAccum += _dt;
-        var puffCycle = 30 + cfg.smokePuff * 40; // frames per puff cycle
-        var puffPhase = (_smokeAccum % puffCycle) / puffCycle; // 0..1
-        // Sine wave: spawn rate peaks at phase 0.25, zero at phase 0.75
+        var puffCycle = 30 + cfg.smokePuff * 40;
+        var puffPhase = (_smokeAccum % puffCycle) / puffCycle;
         var puffRate = cfg.smokePuff > 0.05
           ? Math.max(0, Math.sin(puffPhase * Math.PI * 2) * 0.5 + 0.5)
-          : 1; // constant if puff ≈ 0
+          : 1;
         if (Math.random() < 0.12 * puffRate + 0.03) {
-          var burstCount = puffRate > 0.7 ? 2 : 1; // burst during peak
-          spawnSmoke(burstCount);
+          spawnSmoke(puffRate > 0.7 ? 2 : 1);
         }
       }
 
