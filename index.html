@@ -158,7 +158,6 @@
     };
 
     var perf = {
-      quality: 100,       // resolution scale %
       maxTotal: 5000,     // global particle cap
       gradCutoff: 0,      // particles < this px = no gradient
       spawnSkip: 1,       // spawn every N frames
@@ -294,7 +293,6 @@
 
     // Performance controls (separate from cfg)
     var perfBindings = [
-      ['c-quality','quality',1,0,'v-quality'],
       ['c-maxTotal','maxTotal',1,0,'v-maxTotal'],
       ['c-gradCut','gradCutoff',1,0,'v-gradCut'],
       ['c-spawnSkip','spawnSkip',1,0,'v-spawnSkip'],
@@ -319,12 +317,9 @@
         perf[b[1]] = +this.value * b[2];
         var d = document.getElementById(b[4]);
         if (d) d.textContent = perf[b[1]];
-        // Quality changes canvas resolution
-        if (b[1] === 'quality') applyQuality();
       };
     });
 
-    // (applyQuality removed — canvas.width reset kills context state)
 
     // Reset
     document.getElementById('btn-reset').onclick = function() {
