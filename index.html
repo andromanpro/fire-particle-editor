@@ -40,7 +40,7 @@
     <label><input type="checkbox" id="c-smoke-move" checked> Smoke (moving)</label>
     <label><input type="checkbox" id="c-smoke-idle"> Smoke (idle)</label>
     <label><input type="checkbox" id="c-sparks" checked> Sparks</label>
-    <div class="row"><label>Fire speed</label><input type="range" id="c-fireSpeed" min="1" max="20" value="10"><span id="v-fireSpeed">1.0</span></div>
+    <div class="row"><label>Fire speed</label><input type="range" id="c-fireSpeed" min="1" max="20" value="7"><span id="v-fireSpeed">0.7</span></div>
     <div class="row"><label>Orb speed</label><input type="range" id="c-orbSpeed" min="1" max="20" value="10"><span id="v-orbSpeed">1.0</span></div>
     <div class="row"><label>Particles</label><input type="range" id="c-count" min="30" max="400" value="329"><span id="v-count">329</span></div>
     <div class="row"><label>Size</label><input type="range" id="c-size" min="3" max="40" value="13"><span id="v-size">13</span></div>
@@ -75,7 +75,7 @@
         <div class="row"><label>Mode</label>
           <select id="c-collisionMode" style="width:auto;">
             <option value="destroy-explode">Destroy + Explosion</option>
-            <option value="bounce-explode">Bounce + Explosion</option>
+            <option value="bounce-explode" selected>Bounce + Explosion</option>
             <option value="bounce">Bounce (no FX)</option>
             <option value="none">Pass through</option>
           </select>
@@ -152,7 +152,7 @@
       glowIntensity:28, orbOpacity:55, smokeSize:20,
       smokeHeight:2.5,
       smokePuff:0.8,
-      fireSpeed:1.0,
+      fireSpeed:0.7,
       orbSpeed:1.0,
       orbSize:28
     };
@@ -165,7 +165,7 @@
       pooling: true       // object pooling vs splice
     };
 
-    var collisionMode = 'destroy-explode'; // destroy-explode | bounce-explode | bounce | none
+    var collisionMode = 'bounce-explode';
 
     document.getElementById('c-collisionMode').onchange = function() { collisionMode = this.value; };
 
@@ -967,14 +967,14 @@
           var alpha = inv * inv * 0.5;
 
           // Gradient cutoff: small particles drawn as simple circles (perf)
+          ctx.globalAlpha = alpha;
           if (perf.gradCutoff > 0 && sz < perf.gradCutoff) {
-            ctx.globalAlpha = alpha;
             ctx.fillStyle = 'rgb(' + ~~r + ',' + ~~g + ',' + ~~b2 + ')';
             ctx.beginPath(); ctx.arc(p.x, p.y, sz, 0, Math.PI * 2); ctx.fill();
           } else {
             var grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, sz);
-            grad.addColorStop(0, 'rgba(' + ~~r + ',' + ~~g + ',' + ~~b2 + ',' + alpha.toFixed(3) + ')');
-            grad.addColorStop(0.4, 'rgba(' + ~~(r*0.8) + ',' + ~~(g*0.6) + ',0,' + (alpha*0.6).toFixed(3) + ')');
+            grad.addColorStop(0, 'rgba(' + ~~r + ',' + ~~g + ',' + ~~b2 + ',1)');
+            grad.addColorStop(0.4, 'rgba(' + ~~(r*0.8) + ',' + ~~(g*0.6) + ',0,0.6)');
             grad.addColorStop(1, 'rgba(' + ~~(r*0.4) + ',0,0,0)');
             ctx.fillStyle = grad;
             ctx.beginPath(); ctx.arc(p.x, p.y, sz, 0, Math.PI * 2); ctx.fill();
