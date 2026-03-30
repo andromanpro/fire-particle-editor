@@ -136,10 +136,10 @@
   <canvas id="c"></canvas>
   <script>
   (function() {
-    var C = document.getElementById('c');
-    var X = C.getContext('2d');
-    C.width = window.innerWidth; C.height = window.innerHeight;
-    window.onresize = function() { C.width = window.innerWidth; C.height = window.innerHeight; };
+    var canvas = document.getElementById('c');
+    var ctx = canvas.getContext('2d');
+    canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+    window.onresize = function() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; };
 
     // ========= DEFAULTS =========
     var DEFAULTS = {
@@ -312,11 +312,11 @@
 
     function applyQuality() {
       var scale = perf.quality / 100;
-      C.width = Math.floor(innerWidth * scale);
-      C.height = Math.floor(innerHeight * scale);
-      C.style.width = innerWidth + 'px';
-      C.style.height = innerHeight + 'px';
-      X.setTransform(scale, 0, 0, scale, 0, 0);
+      canvas.width = Math.floor(innerWidth * scale);
+      canvas.height = Math.floor(innerHeight * scale);
+      canvas.style.width = innerWidth + 'px';
+      canvas.style.height = innerHeight + 'px';
+      ctx.setTransform(scale, 0, 0, scale, 0, 0);
     }
 
     // Reset
@@ -371,7 +371,7 @@
     };
 
     // ========= MULTI-ORB SYSTEM =========
-    // R is read from cfg.orbSize each frame (var R used in loop)
+    // orbRadius is read from cfg.orbSize each frame
     var orbs = [];
 
     function createOrb(x, y) {
@@ -417,25 +417,25 @@
     var _spawnFrame = 0;
 
     // Start with one orb at center
-    orbs.push(createOrb(C.width / 2, C.height / 2));
+    orbs.push(createOrb(canvas.width / 2, canvas.height / 2));
 
     // Add Orb button
     document.getElementById('btn-add-orb').onclick = function() {
-      var nx = 100 + Math.random() * (C.width - 200);
-      var ny = 100 + Math.random() * (C.height - 200);
+      var nx = 100 + Math.random() * (canvas.width - 200);
+      var ny = 100 + Math.random() * (canvas.height - 200);
       orbs.push(createOrb(nx, ny));
     };
 
     // Clear All button
     document.getElementById('btn-clear-all').onclick = function() {
       orbs = [];
-      orbs.push(createOrb(C.width / 2, C.height / 2));
+      orbs.push(createOrb(canvas.width / 2, canvas.height / 2));
     };
 
     // ========= DRAG / THROW =========
     var draggedOrb = null;
 
-    C.addEventListener('mousedown', function(e) {
+    canvas.addEventListener('mousedown', function(e) {
       for (var i = orbs.length - 1; i >= 0; i--) {
         var o = orbs[i];
         var dx = e.clientX - o.x, dy = e.clientY - o.y;
@@ -663,7 +663,7 @@
 
       for (var i = 0; i < count; i++) {
         var spawnAngle = arcCenter + (Math.random() - 0.5) * arcRad;
-        var spawnR = R * cfg.spawnOffset;
+        var spawnR = orbRadius * cfg.spawnOffset;
         var px = orb.x + Math.cos(spawnAngle) * spawnR;
         var py = orb.y + Math.sin(spawnAngle) * spawnR;
 
@@ -703,8 +703,8 @@
         var angle = ta * blend + (-Math.PI/2) * (1 - blend) + (Math.random()-0.5) * Math.PI * (0.8 - blend*0.4);
         var spd = 4 + Math.random() * 6 + speed * 0.5;
         poolAlloc(orb.sparks, {
-          x: orb.x + (Math.random()-0.5) * R * 0.5,
-          y: orb.y + (Math.random()-0.5) * R * 0.3,
+          x: orb.x + (Math.random()-0.5) * orbRadius * 0.5,
+          y: orb.y + (Math.random()-0.5) * orbRadius * 0.3,
           vx: Math.cos(angle) * spd, vy: Math.sin(angle) * spd,
           life: 15 + Math.random() * 15, size: 1 + Math.random() * 2
         });
@@ -715,11 +715,11 @@
       var speed = Math.sqrt(orb.vx*orb.vx + orb.vy*orb.vy);
       var trailBlend = Math.min(1, speed / 8);
       var flameDir = blendAngle(-Math.PI / 2, Math.atan2(-orb.vy, -orb.vx), trailBlend);
-      var tipDist = R * cfg.smokeHeight;
+      var tipDist = orbRadius * cfg.smokeHeight;
 
       for (var i = 0; i < count; i++) {
-        var sx = orb.x + Math.cos(flameDir) * tipDist + (Math.random()-0.5) * R * 0.4;
-        var sy = orb.y + Math.sin(flameDir) * tipDist + (Math.random()-0.5) * R * 0.4;
+        var sx = orb.x + Math.cos(flameDir) * tipDist + (Math.random()-0.5) * orbRadius * 0.4;
+        var sy = orb.y + Math.sin(flameDir) * tipDist + (Math.random()-0.5) * orbRadius * 0.4;
         var upBias = 0.7;
         var svx = Math.cos(flameDir) * 0.3 * (1-upBias) + (Math.random()-0.5) * 0.15;
         var svy = -0.8 - Math.random() * 0.6;
@@ -738,7 +738,7 @@
 
     function loop(ts) {
       if (_lt > 0) _dt = Math.min((ts - _lt) / 16.667, 3);
-      var R = cfg.orbSize;
+      var orbRadius = cfg.orbSize;
       var fdt = _dt * cfg.fireSpeed; // fire/particles delta
       var odt = _dt * cfg.orbSpeed;  // orb physics delta
       _lt = ts;
@@ -752,10 +752,10 @@
         if (o.flying && !o.dragging) {
           o.vy += 0.15 * odt; o.vx *= Math.pow(0.998, odt);
           o.x += o.vx * odt; o.y += o.vy * odt;
-          if (o.y > C.height - R) { o.y = C.height - R; o.vy = -o.vy * 0.55; if (Math.abs(o.vy) < 0.5) { o.flying = false; o.vx = o.vy = 0; } }
-          if (o.y < R) { o.y = R; o.vy = -o.vy * 0.55; }
-          if (o.x < R) { o.x = R; o.vx = -o.vx * 0.55; }
-          if (o.x > C.width - R) { o.x = C.width - R; o.vx = -o.vx * 0.55; }
+          if (o.y > canvas.height - orbRadius) { o.y = canvas.height - orbRadius; o.vy = -o.vy * 0.55; if (Math.abs(o.vy) < 0.5) { o.flying = false; o.vx = o.vy = 0; } }
+          if (o.y < orbRadius) { o.y = orbRadius; o.vy = -o.vy * 0.55; }
+          if (o.x < orbRadius) { o.x = orbRadius; o.vx = -o.vx * 0.55; }
+          if (o.x > canvas.width - orbRadius) { o.x = canvas.width - orbRadius; o.vx = -o.vx * 0.55; }
         }
         if (o.dragging && o.hist.length >= 2) {
           var a = o.hist[o.hist.length-2], b = o.hist[o.hist.length-1];
@@ -772,7 +772,7 @@
             var ca = orbs[ci], cb = orbs[cj];
             var cdx = ca.x - cb.x, cdy = ca.y - cb.y;
             var cdist = Math.sqrt(cdx*cdx + cdy*cdy);
-            if (cdist < R * 2 && cdist > 0.1) {
+            if (cdist < orbRadius * 2 && cdist > 0.1) {
               var cmx = (ca.x + cb.x) / 2, cmy = (ca.y + cb.y) / 2;
 
               if (collisionMode === 'destroy-explode') {
@@ -783,7 +783,7 @@
               } else if (collisionMode === 'bounce-explode' || collisionMode === 'bounce') {
                 // Elastic bounce: push apart + swap velocities
                 var nx = cdx / cdist, ny = cdy / cdist; // normal from b→a
-                var overlap = R * 2 - cdist;
+                var overlap = orbRadius * 2 - cdist;
                 // Separate orbs
                 ca.x += nx * overlap * 0.5; ca.y += ny * overlap * 0.5;
                 cb.x -= nx * overlap * 0.5; cb.y -= ny * overlap * 0.5;
@@ -909,12 +909,12 @@
 
       // ====== RENDER ======
       // Fade trail
-      X.globalCompositeOperation = 'source-over';
-      X.fillStyle = 'rgba(0,0,0,' + cfg.fadeAlpha + ')';
-      X.fillRect(-10, -10, C.width + 20, C.height + 20);
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.fillStyle = 'rgba(0,0,0,' + cfg.fadeAlpha + ')';
+      ctx.fillRect(-10, -10, canvas.width + 20, canvas.height + 20);
 
       // --- Per-orb: Fire ---
-      X.globalCompositeOperation = 'lighter';
+      ctx.globalCompositeOperation = 'lighter';
       for (var oi = 0; oi < orbs.length; oi++) {
         var o = orbs[oi];
         for (var i = o.fire.length - 1; i >= 0; i--) {
@@ -954,16 +954,16 @@
 
           // Gradient cutoff: small particles drawn as simple circles (perf)
           if (perf.gradCutoff > 0 && sz < perf.gradCutoff) {
-            X.globalAlpha = alpha;
-            X.fillStyle = 'rgb(' + ~~r + ',' + ~~g + ',' + ~~b2 + ')';
-            X.beginPath(); X.arc(p.x, p.y, sz, 0, Math.PI * 2); X.fill();
+            ctx.globalAlpha = alpha;
+            ctx.fillStyle = 'rgb(' + ~~r + ',' + ~~g + ',' + ~~b2 + ')';
+            ctx.beginPath(); ctx.arc(p.x, p.y, sz, 0, Math.PI * 2); ctx.fill();
           } else {
-            var grad = X.createRadialGradient(p.x, p.y, 0, p.x, p.y, sz);
+            var grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, sz);
             grad.addColorStop(0, 'rgba(' + ~~r + ',' + ~~g + ',' + ~~b2 + ',' + alpha.toFixed(3) + ')');
             grad.addColorStop(0.4, 'rgba(' + ~~(r*0.8) + ',' + ~~(g*0.6) + ',0,' + (alpha*0.6).toFixed(3) + ')');
             grad.addColorStop(1, 'rgba(' + ~~(r*0.4) + ',0,0,0)');
-            X.fillStyle = grad;
-            X.beginPath(); X.arc(p.x, p.y, sz, 0, Math.PI * 2); X.fill();
+            ctx.fillStyle = grad;
+            ctx.beginPath(); ctx.arc(p.x, p.y, sz, 0, Math.PI * 2); ctx.fill();
           }
         }
       }
@@ -978,13 +978,13 @@
           s.vy -= 0.05 * fdt; s.vx *= 0.98; s.life -= fdt;
           if (s.life <= 0) { poolKill(o.sparks, i, s); if (!perf.pooling) i--; continue; }
           var a = Math.min(1, s.life / 10);
-          X.fillStyle = 'rgba(255,220,100,' + a.toFixed(2) + ')';
-          X.fillRect(s.x - s.size/2, s.y - s.size/2, s.size, s.size);
+          ctx.fillStyle = 'rgba(255,220,100,' + a.toFixed(2) + ')';
+          ctx.fillRect(s.x - s.size/2, s.y - s.size/2, s.size, s.size);
         }
       }
 
       // --- Per-orb: Smoke ---
-      X.globalCompositeOperation = 'source-over';
+      ctx.globalCompositeOperation = 'source-over';
       for (var oi = 0; oi < orbs.length; oi++) {
         var o = orbs[oi];
         for (var i = o.smoke.length - 1; i >= 0; i--) {
@@ -1004,12 +1004,12 @@
           var alpha = m.alpha * m.life * (t < 0.1 ? t / 0.1 : 1);
           if (alpha < 0.005) { poolKill(o.smoke, i, m); if (!perf.pooling) i--; continue; }
 
-          var grad = X.createRadialGradient(m.x, m.y, 0, m.x, m.y, m.size);
+          var grad = ctx.createRadialGradient(m.x, m.y, 0, m.x, m.y, m.size);
           grad.addColorStop(0, 'rgba(' + ~~gray + ',' + ~~gray + ',' + ~~(gray+3) + ',' + alpha.toFixed(3) + ')');
           grad.addColorStop(0.6, 'rgba(' + ~~gray + ',' + ~~gray + ',' + ~~(gray+3) + ',' + (alpha*0.4).toFixed(3) + ')');
           grad.addColorStop(1, 'rgba(' + ~~gray + ',' + ~~gray + ',' + ~~(gray+3) + ',0)');
-          X.fillStyle = grad;
-          X.beginPath(); X.arc(m.x, m.y, m.size, 0, Math.PI * 2); X.fill();
+          ctx.fillStyle = grad;
+          ctx.beginPath(); ctx.arc(m.x, m.y, m.size, 0, Math.PI * 2); ctx.fill();
         }
       }
 
@@ -1018,58 +1018,58 @@
         var o = orbs[oi];
 
         // Glow envelope
-        X.globalCompositeOperation = 'lighter';
+        ctx.globalCompositeOperation = 'lighter';
         var gi = cfg.glowIntensity / 15;
-        var glowR = R * 2.5;
-        var ag = X.createRadialGradient(o.x, o.y, R * 0.3, o.x, o.y, glowR);
+        var glowR = orbRadius * 2.5;
+        var ag = ctx.createRadialGradient(o.x, o.y, orbRadius * 0.3, o.x, o.y, glowR);
         ag.addColorStop(0, 'rgba(255,120,30,' + (0.25 * gi).toFixed(3) + ')');
         ag.addColorStop(0.3, 'rgba(255,80,10,' + (0.12 * gi).toFixed(3) + ')');
         ag.addColorStop(0.6, 'rgba(200,40,0,' + (0.05 * gi).toFixed(3) + ')');
         ag.addColorStop(1, 'rgba(100,10,0,0)');
-        X.fillStyle = ag;
-        X.beginPath(); X.arc(o.x, o.y, glowR, 0, Math.PI * 2); X.fill();
+        ctx.fillStyle = ag;
+        ctx.beginPath(); ctx.arc(o.x, o.y, glowR, 0, Math.PI * 2); ctx.fill();
 
         // Orb
-        X.globalCompositeOperation = 'source-over';
+        ctx.globalCompositeOperation = 'source-over';
         var oa = cfg.orbOpacity / 100;
-        X.beginPath(); X.arc(o.x, o.y, R, 0, Math.PI * 2);
-        var og = X.createRadialGradient(o.x - R*0.3, o.y - R*0.3, 0, o.x, o.y, R);
+        ctx.beginPath(); ctx.arc(o.x, o.y, orbRadius, 0, Math.PI * 2);
+        var og = ctx.createRadialGradient(o.x - orbRadius*0.3, o.y - orbRadius*0.3, 0, o.x, o.y, orbRadius);
         og.addColorStop(0, 'rgba(70,35,30,' + (oa*0.95).toFixed(2) + ')');
         og.addColorStop(0.7, 'rgba(40,15,10,' + oa.toFixed(2) + ')');
         og.addColorStop(1, 'rgba(20,8,5,' + (oa*0.75).toFixed(2) + ')');
-        X.fillStyle = og; X.fill();
+        ctx.fillStyle = og; ctx.fill();
 
         // Rim
-        X.beginPath(); X.arc(o.x, o.y, R, 0, Math.PI * 2);
-        var rg = X.createRadialGradient(o.x, o.y, R*0.75, o.x, o.y, R+4);
+        ctx.beginPath(); ctx.arc(o.x, o.y, orbRadius, 0, Math.PI * 2);
+        var rg = ctx.createRadialGradient(o.x, o.y, orbRadius*0.75, o.x, o.y, orbRadius+4);
         rg.addColorStop(0, 'rgba(255,100,20,0)');
         rg.addColorStop(0.7, 'rgba(255,120,40,0.5)');
         rg.addColorStop(1, 'rgba(255,60,10,0)');
-        X.fillStyle = rg; X.fill();
+        ctx.fillStyle = rg; ctx.fill();
       }
 
       // ====== RENDER FX (global) ======
 
       // --- FX Fireballs ---
-      X.globalCompositeOperation = 'lighter';
+      ctx.globalCompositeOperation = 'lighter';
       for (var i = 0; i < fxFireballs.length; i++) {
         var fb = fxFireballs[i];
         if (fb.life < fb.delay) continue;
         var t = fb.life / fb.maxLife;
         var alpha = (1 - t) * (1 - t);
         if (fb.radius < 1) continue;
-        var grad = X.createRadialGradient(fb.x, fb.y, 0, fb.x, fb.y, fb.radius);
+        var grad = ctx.createRadialGradient(fb.x, fb.y, 0, fb.x, fb.y, fb.radius);
         grad.addColorStop(0, 'rgba(255,255,240,' + (alpha * 0.9).toFixed(3) + ')');
         grad.addColorStop(0.2, 'rgba(255,220,80,' + (alpha * 0.7).toFixed(3) + ')');
         grad.addColorStop(0.5, 'rgba(255,120,20,' + (alpha * 0.4).toFixed(3) + ')');
         grad.addColorStop(0.8, 'rgba(180,40,0,' + (alpha * 0.15).toFixed(3) + ')');
         grad.addColorStop(1, 'rgba(60,10,0,0)');
-        X.fillStyle = grad;
-        X.beginPath(); X.arc(fb.x, fb.y, fb.radius, 0, Math.PI * 2); X.fill();
+        ctx.fillStyle = grad;
+        ctx.beginPath(); ctx.arc(fb.x, fb.y, fb.radius, 0, Math.PI * 2); ctx.fill();
       }
 
       // --- FX Shockwaves ---
-      X.globalCompositeOperation = 'lighter';
+      ctx.globalCompositeOperation = 'lighter';
       for (var i = 0; i < fxShockwaves.length; i++) {
         var sw = fxShockwaves[i];
         var t = sw.life / sw.maxLife;
@@ -1077,19 +1077,19 @@
         if (sw.radius < 1) continue;
 
         // Outer glow ring
-        X.strokeStyle = 'rgba(255,200,100,' + (alpha * 0.3).toFixed(3) + ')';
-        X.lineWidth = sw.lineWidth * 3;
-        X.beginPath(); X.arc(sw.x, sw.y, sw.radius, 0, Math.PI * 2); X.stroke();
+        ctx.strokeStyle = 'rgba(255,200,100,' + (alpha * 0.3).toFixed(3) + ')';
+        ctx.lineWidth = sw.lineWidth * 3;
+        ctx.beginPath(); ctx.arc(sw.x, sw.y, sw.radius, 0, Math.PI * 2); ctx.stroke();
 
         // Main ring
-        X.strokeStyle = 'rgba(255,180,80,' + (alpha * 0.6).toFixed(3) + ')';
-        X.lineWidth = sw.lineWidth;
-        X.beginPath(); X.arc(sw.x, sw.y, sw.radius, 0, Math.PI * 2); X.stroke();
+        ctx.strokeStyle = 'rgba(255,180,80,' + (alpha * 0.6).toFixed(3) + ')';
+        ctx.lineWidth = sw.lineWidth;
+        ctx.beginPath(); ctx.arc(sw.x, sw.y, sw.radius, 0, Math.PI * 2); ctx.stroke();
 
         // Bright edge
-        X.strokeStyle = 'rgba(255,255,200,' + (alpha * 0.8).toFixed(3) + ')';
-        X.lineWidth = Math.max(1, sw.lineWidth * 0.3);
-        X.beginPath(); X.arc(sw.x, sw.y, sw.radius + sw.lineWidth * 0.5, 0, Math.PI * 2); X.stroke();
+        ctx.strokeStyle = 'rgba(255,255,200,' + (alpha * 0.8).toFixed(3) + ')';
+        ctx.lineWidth = Math.max(1, sw.lineWidth * 0.3);
+        ctx.beginPath(); ctx.arc(sw.x, sw.y, sw.radius + sw.lineWidth * 0.5, 0, Math.PI * 2); ctx.stroke();
       }
 
       // --- FX Particles ---
@@ -1098,53 +1098,53 @@
         var lifeRatio = p.life / p.maxLife;
 
         if (p.type === 'spark') {
-          X.globalCompositeOperation = 'lighter';
+          ctx.globalCompositeOperation = 'lighter';
           var a = lifeRatio;
           // Trail line
-          X.strokeStyle = 'rgba(' + ~~p.r + ',' + ~~p.g + ',' + ~~p.b + ',' + (a * 0.6).toFixed(3) + ')';
-          X.lineWidth = p.size * 0.5;
-          X.beginPath(); X.moveTo(p.prevX, p.prevY); X.lineTo(p.x, p.y); X.stroke();
+          ctx.strokeStyle = 'rgba(' + ~~p.r + ',' + ~~p.g + ',' + ~~p.b + ',' + (a * 0.6).toFixed(3) + ')';
+          ctx.lineWidth = p.size * 0.5;
+          ctx.beginPath(); ctx.moveTo(p.prevX, p.prevY); ctx.lineTo(p.x, p.y); ctx.stroke();
           // Head dot
-          X.fillStyle = 'rgba(255,255,220,' + a.toFixed(3) + ')';
-          X.beginPath(); X.arc(p.x, p.y, p.size, 0, Math.PI * 2); X.fill();
+          ctx.fillStyle = 'rgba(255,255,220,' + a.toFixed(3) + ')';
+          ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill();
 
         } else if (p.type === 'fire') {
-          X.globalCompositeOperation = 'lighter';
+          ctx.globalCompositeOperation = 'lighter';
           var a = lifeRatio * lifeRatio;
-          X.fillStyle = 'rgba(' + ~~p.r + ',' + ~~p.g + ',' + ~~p.b + ',' + (a * 0.5).toFixed(3) + ')';
-          X.beginPath(); X.arc(p.x, p.y, p.size * lifeRatio, 0, Math.PI * 2); X.fill();
+          ctx.fillStyle = 'rgba(' + ~~p.r + ',' + ~~p.g + ',' + ~~p.b + ',' + (a * 0.5).toFixed(3) + ')';
+          ctx.beginPath(); ctx.arc(p.x, p.y, p.size * lifeRatio, 0, Math.PI * 2); ctx.fill();
 
         } else if (p.type === 'debris') {
-          X.globalCompositeOperation = 'source-over';
+          ctx.globalCompositeOperation = 'source-over';
           var a = Math.min(1, lifeRatio * 2);
-          X.save();
-          X.translate(p.x, p.y);
-          X.rotate(p.rotation);
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rotation);
           var gray = 20 + Math.random() * 30;
-          X.fillStyle = 'rgba(' + ~~gray + ',' + ~~(gray*0.8) + ',' + ~~(gray*0.6) + ',' + a.toFixed(3) + ')';
-          X.fillRect(-p.size, -p.size * 0.5, p.size * 2, p.size);
-          X.restore();
+          ctx.fillStyle = 'rgba(' + ~~gray + ',' + ~~(gray*0.8) + ',' + ~~(gray*0.6) + ',' + a.toFixed(3) + ')';
+          ctx.fillRect(-p.size, -p.size * 0.5, p.size * 2, p.size);
+          ctx.restore();
 
         } else if (p.type === 'ember') {
-          X.globalCompositeOperation = 'lighter';
+          ctx.globalCompositeOperation = 'lighter';
           var a = lifeRatio;
-          X.fillStyle = 'rgba(' + ~~p.r + ',' + ~~p.g + ',' + ~~p.b + ',' + (a * 0.7).toFixed(3) + ')';
-          X.beginPath(); X.arc(p.x, p.y, p.size * a, 0, Math.PI * 2); X.fill();
+          ctx.fillStyle = 'rgba(' + ~~p.r + ',' + ~~p.g + ',' + ~~p.b + ',' + (a * 0.7).toFixed(3) + ')';
+          ctx.beginPath(); ctx.arc(p.x, p.y, p.size * a, 0, Math.PI * 2); ctx.fill();
 
         } else if (p.type === 'smoke') {
-          X.globalCompositeOperation = 'source-over';
+          ctx.globalCompositeOperation = 'source-over';
           // Fade in first 20% then out
           var fadeIn = Math.min(1, (1 - lifeRatio) / 0.2);
           var fadeOut = lifeRatio;
           var a = fadeIn * fadeOut * 0.25;
           var gray = 40 + (1 - lifeRatio) * 40;
           if (a > 0.005 && p.size > 0.5) {
-            var grad = X.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.size);
+            var grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.size);
             grad.addColorStop(0, 'rgba(' + ~~gray + ',' + ~~gray + ',' + ~~(gray+5) + ',' + a.toFixed(3) + ')');
             grad.addColorStop(0.5, 'rgba(' + ~~gray + ',' + ~~gray + ',' + ~~(gray+5) + ',' + (a*0.5).toFixed(3) + ')');
             grad.addColorStop(1, 'rgba(' + ~~gray + ',' + ~~gray + ',' + ~~(gray+5) + ',0)');
-            X.fillStyle = grad;
-            X.beginPath(); X.arc(p.x, p.y, p.size, 0, Math.PI * 2); X.fill();
+            ctx.fillStyle = grad;
+            ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill();
           }
         }
       }
@@ -1153,9 +1153,9 @@
 
       // --- Screen Flash overlay ---
       if (screenFlash.alpha > 0.005) {
-        X.globalCompositeOperation = 'source-over';
-        X.fillStyle = 'rgba(255,255,240,' + screenFlash.alpha.toFixed(3) + ')';
-        X.fillRect(0, 0, C.width, C.height);
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.fillStyle = 'rgba(255,255,240,' + screenFlash.alpha.toFixed(3) + ')';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
       }
 
       // Debug
@@ -1179,7 +1179,7 @@
       requestAnimationFrame(loop);
     }
 
-    X.fillStyle = '#000'; X.fillRect(0, 0, C.width, C.height);
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, canvas.width, canvas.height);
     requestAnimationFrame(loop);
   })();
   </script>
