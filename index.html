@@ -92,6 +92,22 @@
       </div>
     </div>
 
+    <!-- PERFORMANCE -->
+    <div class="section">
+      <div class="section-head" onclick="this.nextElementSibling.classList.toggle('collapsed')">&#9656; Performance</div>
+      <div class="section-body collapsed">
+        <div style="background:#1a1a1a;padding:4px 8px;border-radius:3px;margin-bottom:4px;font:bold 14px monospace;">
+          <span id="perf-fps" style="color:#0f0;">60</span> <span style="color:#666;font-size:11px;">FPS</span>
+          &nbsp; <span id="perf-particles" style="color:#8cf;font-size:11px;">0</span> <span style="color:#666;font-size:11px;">particles</span>
+        </div>
+        <div class="row"><label>Quality %</label><input type="range" id="c-quality" min="25" max="100" value="100"><span id="v-quality">100</span></div>
+        <div class="row"><label>Max particles</label><input type="range" id="c-maxTotal" min="200" max="10000" value="5000" step="100"><span id="v-maxTotal">5000</span></div>
+        <div class="row"><label>Gradient cutoff</label><input type="range" id="c-gradCut" min="0" max="15" value="0"><span id="v-gradCut">0</span></div>
+        <div class="row"><label>Spawn skip</label><input type="range" id="c-spawnSkip" min="1" max="4" value="1"><span id="v-spawnSkip">1</span></div>
+        <label><input type="checkbox" id="c-pooling" checked> Object pooling</label>
+      </div>
+    </div>
+
     <!-- PRESETS -->
     <div class="section">
       <div class="section-head">Presets</div>
@@ -134,8 +150,16 @@
       glowIntensity:28, orbOpacity:55, smokeSize:20,
       smokeHeight:2.5,
       smokePuff:0.8,
-      fireSpeed:1.0,    // fire/smoke/spark animation speed
-      orbSpeed:1.0      // orb physics speed (gravity, throw, bounce)
+      fireSpeed:1.0,
+      orbSpeed:1.0
+    };
+
+    var perf = {
+      quality: 100,       // resolution scale %
+      maxTotal: 5000,     // global particle cap
+      gradCutoff: 0,      // particles < this px = no gradient
+      spawnSkip: 1,       // spawn every N frames
+      pooling: true       // object pooling vs splice
     };
 
     var collisionMode = 'destroy-explode'; // destroy-explode | bounce-explode | bounce | none
@@ -263,6 +287,35 @@
 
     syncUI();
 
+    // Performance controls (separate from cfg)
+    var perfBindings = [
+      ['c-quality','quality',1,0,'v-quality'],
+      ['c-maxTotal','maxTotal',1,0,'v-maxTotal'],
+      ['c-gradCut','gradCutoff',1,0,'v-gradCut'],
+      ['c-spawnSkip','spawnSkip',1,0,'v-spawnSkip'],
+      ['c-pooling','pooling',null,null,'checkbox']
+    ];
+    perfBindings.forEach(function(b) {
+      var el = document.getElementById(b[0]); if (!el) return;
+      el.oninput = el.onchange = function() {
+        if (b[2] === null) { perf[b[1]] = this.checked; return; }
+        perf[b[1]] = +this.value * b[2];
+        var d = document.getElementById(b[4]);
+        if (d) d.textContent = perf[b[1]];
+        // Quality changes canvas resolution
+        if (b[1] === 'quality') applyQuality();
+      };
+    });
+
+    function applyQuality() {
+      var scale = perf.quality / 100;
+      C.width = Math.floor(innerWidth * scale);
+      C.height = Math.floor(innerHeight * scale);
+      C.style.width = innerWidth + 'px';
+      C.style.height = innerHeight + 'px';
+      X.setTransform(scale, 0, 0, scale, 0, 0);
+    }
+
     // Reset
     document.getElementById('btn-reset').onclick = function() {
       for (var k in DEFAULTS) cfg[k] = DEFAULTS[k];
@@ -327,6 +380,38 @@
         smokeAccum: 0
       };
     }
+
+    // Pool helpers: avoid splice, reuse dead particles
+    function poolAlloc(arr, obj) {
+      if (perf.pooling) {
+        for (var i = 0; i < arr.length; i++) {
+          if (!arr[i].active) { var p = arr[i]; for (var k in obj) p[k] = obj[k]; p.active = true; return p; }
+        }
+      }
+      obj.active = true;
+      arr.push(obj);
+      return obj;
+    }
+    function poolKill(arr, idx, p) {
+      if (perf.pooling) { p.active = false; }
+      else { arr.splice(idx, 1); }
+    }
+    function poolCount(arr) {
+      if (!perf.pooling) return arr.length;
+      var c = 0; for (var i = 0; i < arr.length; i++) if (arr[i].active) c++;
+      return c;
+    }
+    // Total particle count across all orbs
+    function totalParticles() {
+      var t = 0;
+      for (var i = 0; i < orbs.length; i++) {
+        t += poolCount(orbs[i].fire) + poolCount(orbs[i].sparks) + poolCount(orbs[i].smoke);
+      }
+      return t + fxParticles.length + fxFireballs.length;
+    }
+
+    // Spawn frame counter for skip
+    var _spawnFrame = 0;
 
     // Start with one orb at center
     orbs.push(createOrb(C.width / 2, C.height / 2));
@@ -595,7 +680,7 @@
 
         var mainSpeed = (1.0 + Math.random() * 2.0) * cfg.flameHeight;
 
-        orb.fire.push({
+        poolAlloc(orb.fire, {
           x: px, y: py,
           vx: finalDx * mainSpeed,
           vy: finalDy * mainSpeed,
@@ -614,7 +699,7 @@
       for (var i = 0; i < count; i++) {
         var angle = ta * blend + (-Math.PI/2) * (1 - blend) + (Math.random()-0.5) * Math.PI * (0.8 - blend*0.4);
         var spd = 4 + Math.random() * 6 + speed * 0.5;
-        orb.sparks.push({
+        poolAlloc(orb.sparks, {
           x: orb.x + (Math.random()-0.5) * R * 0.5,
           y: orb.y + (Math.random()-0.5) * R * 0.3,
           vx: Math.cos(angle) * spd, vy: Math.sin(angle) * spd,
@@ -637,7 +722,7 @@
         var svy = -0.8 - Math.random() * 0.6;
         var startSize = cfg.smokeSize * (0.3 + Math.random() * 0.4);
 
-        orb.smoke.push({ x:sx, y:sy, vx:svx, vy:svy,
+        poolAlloc(orb.smoke, { x:sx, y:sy, vx:svx, vy:svy,
           size: startSize,
           life: 1.0,
           alpha: 0.15 + Math.random() * 0.12
@@ -717,13 +802,20 @@
       }
 
       // ====== SPAWN PARTICLES PER ORB ======
+      _spawnFrame++;
+      var canSpawn = (_spawnFrame % perf.spawnSkip) === 0;
+      var tp = totalParticles();
+      var perOrbCap = Math.floor(perf.maxTotal / Math.max(1, orbs.length));
+
       for (var oi = 0; oi < orbs.length; oi++) {
         var o = orbs[oi];
         var speed = Math.sqrt(o.vx*o.vx + o.vy*o.vy);
+        var orbTotal = poolCount(o.fire) + poolCount(o.sparks) + poolCount(o.smoke);
 
-        if (cfg.fire) {
+        if (cfg.fire && canSpawn && tp < perf.maxTotal) {
           var rate = Math.max(3, 8 + speed * 2);
-          if (o.fire.length < cfg.maxParticles) spawnFire(o, Math.min(rate, cfg.maxParticles - o.fire.length));
+          var cap = Math.min(cfg.maxParticles, perOrbCap);
+          if (orbTotal < cap) spawnFire(o, Math.min(rate, cap - orbTotal));
         }
         if (cfg.sparks && cfg.sparkRate > 0 && Math.random() < cfg.sparkRate / 100 + speed * 0.02)
           spawnSparks(o, 1 + Math.floor(speed * 0.2));
@@ -823,6 +915,7 @@
         var o = orbs[oi];
         for (var i = o.fire.length - 1; i >= 0; i--) {
           var p = o.fire[i];
+          if (!p.active) continue;
           p.x += p.vx * fdt;
           p.y += p.vy * fdt;
           p.vy -= cfg.buoyancy * fdt;
@@ -837,7 +930,7 @@
           }
 
           p.life += fdt;
-          if (p.life >= p.maxLife) { o.fire.splice(i, 1); continue; }
+          if (p.life >= p.maxLife) { poolKill(o.fire, i, p); if (!perf.pooling) i--; continue; }
 
           var t = p.life / p.maxLife;
           var inv = 1 - t;
@@ -848,19 +941,26 @@
           } else {
             sz = p.size * (0.3 + inv * 0.7);
           }
-          if (sz < 0.5) { o.fire.splice(i, 1); continue; }
+          if (sz < 0.5) { poolKill(o.fire, i, p); if (!perf.pooling) i--; continue; }
 
           var r = Math.min(255, 260 - t * 180);
           var g = Math.min(255, 180 * inv * inv);
           var b2 = Math.min(255, 80 * inv * inv * inv);
           var alpha = inv * inv * 0.5;
 
-          var grad = X.createRadialGradient(p.x, p.y, 0, p.x, p.y, sz);
-          grad.addColorStop(0, 'rgba(' + ~~r + ',' + ~~g + ',' + ~~b2 + ',' + alpha.toFixed(3) + ')');
-          grad.addColorStop(0.4, 'rgba(' + ~~(r*0.8) + ',' + ~~(g*0.6) + ',0,' + (alpha*0.6).toFixed(3) + ')');
-          grad.addColorStop(1, 'rgba(' + ~~(r*0.4) + ',0,0,0)');
-          X.fillStyle = grad;
-          X.beginPath(); X.arc(p.x, p.y, sz, 0, Math.PI * 2); X.fill();
+          // Gradient cutoff: small particles drawn as simple circles (perf)
+          if (perf.gradCutoff > 0 && sz < perf.gradCutoff) {
+            X.globalAlpha = alpha;
+            X.fillStyle = 'rgb(' + ~~r + ',' + ~~g + ',' + ~~b2 + ')';
+            X.beginPath(); X.arc(p.x, p.y, sz, 0, Math.PI * 2); X.fill();
+          } else {
+            var grad = X.createRadialGradient(p.x, p.y, 0, p.x, p.y, sz);
+            grad.addColorStop(0, 'rgba(' + ~~r + ',' + ~~g + ',' + ~~b2 + ',' + alpha.toFixed(3) + ')');
+            grad.addColorStop(0.4, 'rgba(' + ~~(r*0.8) + ',' + ~~(g*0.6) + ',0,' + (alpha*0.6).toFixed(3) + ')');
+            grad.addColorStop(1, 'rgba(' + ~~(r*0.4) + ',0,0,0)');
+            X.fillStyle = grad;
+            X.beginPath(); X.arc(p.x, p.y, sz, 0, Math.PI * 2); X.fill();
+          }
         }
       }
 
@@ -869,9 +969,10 @@
         var o = orbs[oi];
         for (var i = o.sparks.length - 1; i >= 0; i--) {
           var s = o.sparks[i];
+          if (!s.active) continue;
           s.x += s.vx * fdt; s.y += s.vy * fdt;
           s.vy -= 0.05 * fdt; s.vx *= 0.98; s.life -= fdt;
-          if (s.life <= 0) { o.sparks.splice(i, 1); continue; }
+          if (s.life <= 0) { poolKill(o.sparks, i, s); if (!perf.pooling) i--; continue; }
           var a = Math.min(1, s.life / 10);
           X.fillStyle = 'rgba(255,220,100,' + a.toFixed(2) + ')';
           X.fillRect(s.x - s.size/2, s.y - s.size/2, s.size, s.size);
@@ -884,6 +985,7 @@
         var o = orbs[oi];
         for (var i = o.smoke.length - 1; i >= 0; i--) {
           var m = o.smoke[i];
+          if (!m.active) continue;
           m.x += m.vx * fdt;
           m.y += m.vy * fdt;
           m.vy -= 0.01 * fdt;
@@ -891,12 +993,12 @@
           m.vx *= 0.995;
           m.size += (0.2 + m.size * 0.008) * fdt;
           m.life -= 0.01 * fdt;
-          if (m.life <= 0) { o.smoke.splice(i, 1); continue; }
+          if (m.life <= 0) { poolKill(o.smoke, i, m); if (!perf.pooling) i--; continue; }
 
           var t = 1 - m.life;
           var gray = 30 + t * 50;
           var alpha = m.alpha * m.life * (t < 0.1 ? t / 0.1 : 1);
-          if (alpha < 0.005) { o.smoke.splice(i, 1); continue; }
+          if (alpha < 0.005) { poolKill(o.smoke, i, m); if (!perf.pooling) i--; continue; }
 
           var grad = X.createRadialGradient(m.x, m.y, 0, m.x, m.y, m.size);
           grad.addColorStop(0, 'rgba(' + ~~gray + ',' + ~~gray + ',' + ~~(gray+3) + ',' + alpha.toFixed(3) + ')');
@@ -1059,10 +1161,16 @@
         totalSparks += orbs[oi].sparks.length;
         totalSmoke += orbs[oi].smoke.length;
       }
+      var allP = totalFire + totalSparks + totalSmoke + fxParticles.length;
       document.getElementById('dbg').textContent =
         _fps + ' fps | orbs=' + orbs.length +
         ' | f=' + totalFire + ' sp=' + totalSparks + ' sm=' + totalSmoke +
         ' | fx=' + fxParticles.length + ' fb=' + fxFireballs.length + ' sw=' + fxShockwaves.length;
+      // Perf panel FPS
+      var pfps = document.getElementById('perf-fps');
+      var ppart = document.getElementById('perf-particles');
+      if (pfps) { pfps.textContent = _fps; pfps.style.color = _fps >= 50 ? '#0f0' : _fps >= 30 ? '#ff0' : '#f00'; }
+      if (ppart) ppart.textContent = allP;
 
       requestAnimationFrame(loop);
     }
