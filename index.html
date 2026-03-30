@@ -383,7 +383,8 @@
     };
 
     // ========= MULTI-ORB SYSTEM =========
-    // orbRadius is read from cfg.orbSize each frame
+    // orbRadius updated each frame from cfg.orbSize
+    var orbRadius = 28;
     var orbs = [];
 
     function createOrb(x, y) {
@@ -751,7 +752,7 @@
     function loop(ts) {
       try {
       if (_lt > 0) _dt = Math.min((ts - _lt) / 16.667, 3);
-      var orbRadius = cfg.orbSize;
+      orbRadius = cfg.orbSize;
       var fdt = _dt * cfg.fireSpeed; // fire/particles delta
       var odt = _dt * cfg.orbSpeed;  // orb physics delta
       _lt = ts;
