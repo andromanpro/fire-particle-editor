@@ -40,7 +40,8 @@
     <label><input type="checkbox" id="c-smoke-move" checked> Smoke (moving)</label>
     <label><input type="checkbox" id="c-smoke-idle"> Smoke (idle)</label>
     <label><input type="checkbox" id="c-sparks" checked> Sparks</label>
-    <div class="row"><label>Speed</label><input type="range" id="c-animSpeed" min="1" max="20" value="10"><span id="v-animSpeed">1.0</span></div>
+    <div class="row"><label>Fire speed</label><input type="range" id="c-fireSpeed" min="1" max="20" value="10"><span id="v-fireSpeed">1.0</span></div>
+    <div class="row"><label>Orb speed</label><input type="range" id="c-orbSpeed" min="1" max="20" value="10"><span id="v-orbSpeed">1.0</span></div>
     <div class="row"><label>Particles</label><input type="range" id="c-count" min="30" max="400" value="329"><span id="v-count">329</span></div>
     <div class="row"><label>Size</label><input type="range" id="c-size" min="3" max="40" value="13"><span id="v-size">13</span></div>
     <div class="row"><label>Life</label><input type="range" id="c-life" min="10" max="80" value="40"><span id="v-life">40</span></div>
@@ -133,7 +134,8 @@
       glowIntensity:28, orbOpacity:55, smokeSize:20,
       smokeHeight:2.5,
       smokePuff:0.8,
-      animSpeed:1.0     // global animation speed (0.1=slow-mo, 1.0=normal, 2.0=fast)
+      fireSpeed:1.0,    // fire/smoke/spark animation speed
+      orbSpeed:1.0      // orb physics speed (gravity, throw, bounce)
     };
 
     var collisionMode = 'destroy-explode'; // destroy-explode | bounce-explode | bounce | none
@@ -186,7 +188,8 @@
       ['c-smoke-move','smokeMove',null,null,'checkbox'],
       ['c-smoke-idle','smokeIdle',null,null,'checkbox'],
       ['c-sparks','sparks',null,null,'checkbox'],
-      ['c-animSpeed','animSpeed',0.1,1,'v-animSpeed'],
+      ['c-fireSpeed','fireSpeed',0.1,1,'v-fireSpeed'],
+      ['c-orbSpeed','orbSpeed',0.1,1,'v-orbSpeed'],
       ['c-count','maxParticles',1,1,'v-count'],
       ['c-size','baseSize',1,1,'v-size'],
       ['c-life','baseLife',1,1,'v-life'],
@@ -646,7 +649,9 @@
     var _dt = 1, _lt = 0, _fps = 60, _fc = 0, _ft = 0;
 
     function loop(ts) {
-      if (_lt > 0) _dt = Math.min((ts - _lt) / 16.667, 3) * cfg.animSpeed;
+      if (_lt > 0) _dt = Math.min((ts - _lt) / 16.667, 3);
+      var fdt = _dt * cfg.fireSpeed; // fire/particles delta
+      var odt = _dt * cfg.orbSpeed;  // orb physics delta
       _lt = ts;
       _fc++; if (ts - _ft > 500) { _fps = Math.round(_fc * 1000 / (ts - _ft)); _fc = 0; _ft = ts; }
 
@@ -656,8 +661,8 @@
       for (var oi = 0; oi < orbs.length; oi++) {
         var o = orbs[oi];
         if (o.flying && !o.dragging) {
-          o.vy += 0.15 * _dt; o.vx *= Math.pow(0.998, _dt);
-          o.x += o.vx * _dt; o.y += o.vy * _dt;
+          o.vy += 0.15 * odt; o.vx *= Math.pow(0.998, odt);
+          o.x += o.vx * odt; o.y += o.vy * odt;
           if (o.y > C.height - R) { o.y = C.height - R; o.vy = -o.vy * 0.55; if (Math.abs(o.vy) < 0.5) { o.flying = false; o.vx = o.vy = 0; } }
           if (o.y < R) { o.y = R; o.vy = -o.vy * 0.55; }
           if (o.x < R) { o.x = R; o.vx = -o.vx * 0.55; }
@@ -725,7 +730,7 @@
 
         var smokeActive = (speed > 1.5 && cfg.smokeMove) || (speed <= 1.5 && cfg.smokeIdle);
         if (smokeActive) {
-          o.smokeAccum += _dt;
+          o.smokeAccum += fdt;
           var puffCycle = 30 + cfg.smokePuff * 40;
           var puffPhase = (o.smokeAccum % puffCycle) / puffCycle;
           var puffRate = cfg.smokePuff > 0.05
@@ -818,20 +823,20 @@
         var o = orbs[oi];
         for (var i = o.fire.length - 1; i >= 0; i--) {
           var p = o.fire[i];
-          p.x += p.vx * _dt;
-          p.y += p.vy * _dt;
-          p.vy -= cfg.buoyancy * _dt;
-          p.vx += (Math.random() - 0.5) * cfg.turbulence * _dt;
-          p.vy += (Math.random() - 0.5) * cfg.turbulence * 0.3 * _dt;
+          p.x += p.vx * fdt;
+          p.y += p.vy * fdt;
+          p.vy -= cfg.buoyancy * fdt;
+          p.vx += (Math.random() - 0.5) * cfg.turbulence * fdt;
+          p.vy += (Math.random() - 0.5) * cfg.turbulence * 0.3 * fdt;
 
           if (cfg.taper !== 0 && p.fax !== undefined) {
             var relX = p.x - o.x, relY = p.y - o.y;
             var perpDist = relX * (-p.fay) + relY * p.fax;
-            p.vx -= perpDist * cfg.taper * (-p.fay) * _dt;
-            p.vy -= perpDist * cfg.taper * p.fax * _dt;
+            p.vx -= perpDist * cfg.taper * (-p.fay) * fdt;
+            p.vy -= perpDist * cfg.taper * p.fax * fdt;
           }
 
-          p.life += _dt;
+          p.life += fdt;
           if (p.life >= p.maxLife) { o.fire.splice(i, 1); continue; }
 
           var t = p.life / p.maxLife;
@@ -864,8 +869,8 @@
         var o = orbs[oi];
         for (var i = o.sparks.length - 1; i >= 0; i--) {
           var s = o.sparks[i];
-          s.x += s.vx * _dt; s.y += s.vy * _dt;
-          s.vy -= 0.05 * _dt; s.vx *= 0.98; s.life -= _dt;
+          s.x += s.vx * fdt; s.y += s.vy * fdt;
+          s.vy -= 0.05 * fdt; s.vx *= 0.98; s.life -= fdt;
           if (s.life <= 0) { o.sparks.splice(i, 1); continue; }
           var a = Math.min(1, s.life / 10);
           X.fillStyle = 'rgba(255,220,100,' + a.toFixed(2) + ')';
@@ -879,13 +884,13 @@
         var o = orbs[oi];
         for (var i = o.smoke.length - 1; i >= 0; i--) {
           var m = o.smoke[i];
-          m.x += m.vx * _dt;
-          m.y += m.vy * _dt;
-          m.vy -= 0.01 * _dt;
-          m.vx += (Math.random()-0.5) * 0.04 * _dt;
+          m.x += m.vx * fdt;
+          m.y += m.vy * fdt;
+          m.vy -= 0.01 * fdt;
+          m.vx += (Math.random()-0.5) * 0.04 * fdt;
           m.vx *= 0.995;
-          m.size += (0.2 + m.size * 0.008) * _dt;
-          m.life -= 0.01 * _dt;
+          m.size += (0.2 + m.size * 0.008) * fdt;
+          m.life -= 0.01 * fdt;
           if (m.life <= 0) { o.smoke.splice(i, 1); continue; }
 
           var t = 1 - m.life;
