@@ -823,16 +823,18 @@
         var speed = Math.sqrt(o.vx*o.vx + o.vy*o.vy);
         var orbTotal = poolCount(o.fire) + poolCount(o.sparks) + poolCount(o.smoke);
 
-        if (cfg.fire && canSpawn && tp < perf.maxTotal) {
+        if (cfg.fire && canSpawn && orbTotal < perOrbCap) {
           var rate = Math.max(3, 8 + speed * 2);
-          var cap = Math.min(cfg.maxParticles, perOrbCap);
-          if (orbTotal < cap) spawnFire(o, Math.min(rate, cap - orbTotal));
+          spawnFire(o, Math.min(rate, perOrbCap - orbTotal));
+          orbTotal += rate;
         }
-        if (cfg.sparks && cfg.sparkRate > 0 && Math.random() < cfg.sparkRate / 100 + speed * 0.02)
+        if (cfg.sparks && cfg.sparkRate > 0 && orbTotal < perOrbCap
+            && Math.random() < cfg.sparkRate / 100 + speed * 0.02) {
           spawnSparks(o, 1 + Math.floor(speed * 0.2));
+        }
 
         var smokeActive = (speed > 1.5 && cfg.smokeMove) || (speed <= 1.5 && cfg.smokeIdle);
-        if (smokeActive) {
+        if (smokeActive && orbTotal < perOrbCap) {
           o.smokeAccum += fdt;
           var puffCycle = 30 + cfg.smokePuff * 40;
           var puffPhase = (o.smokeAccum % puffCycle) / puffCycle;
