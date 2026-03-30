@@ -47,7 +47,7 @@
     <div class="row"><label>Life</label><input type="range" id="c-life" min="10" max="80" value="40"><span id="v-life">40</span></div>
     <div class="row"><label>Fade trail</label><input type="range" id="c-fade" min="1" max="20" value="18"><span id="v-fade">.18</span></div>
     <div class="row"><label>Glow</label><input type="range" id="c-glow" min="0" max="30" value="28"><span id="v-glow">28</span></div>
-    <div class="row"><label>Orb size</label><input type="range" id="c-orbSize" min="15" max="60" value="28"><span id="v-orbSize">28</span></div>
+    <div class="row"><label>Orb size</label><input type="range" id="c-orbSize" min="15" max="100" value="28"><span id="v-orbSize">28</span></div>
     <div class="row"><label>Orb opacity</label><input type="range" id="c-orbop" min="20" max="100" value="55"><span id="v-orbop">55</span></div>
 
     <!-- ADVANCED (collapsible) -->
@@ -439,7 +439,7 @@
       for (var i = orbs.length - 1; i >= 0; i--) {
         var o = orbs[i];
         var dx = e.clientX - o.x, dy = e.clientY - o.y;
-        if (dx*dx + dy*dy < (R+60)*(R+60)) {
+        if (dx*dx + dy*dy < (cfg.orbSize+60)*(cfg.orbSize+60)) {
           draggedOrb = o;
           o.dragging = true; o.flying = false; o.vx = 0; o.vy = 0;
           o.dragOff.x = dx; o.dragOff.y = dy;
