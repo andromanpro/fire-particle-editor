@@ -697,7 +697,7 @@
         var combDy = (outDy * 0.4 + flameDy * 0.6) * restW + flameDy * trailBlend;
         var combLen = Math.sqrt(combDx * combDx + combDy * combDy) || 1;
         combDx /= combLen; combDy /= combLen;
-        var spread = (Math.random() - 0.5) * (0.6 - trailBlend * 0.3);
+        var spread = (Math.random() - 0.5) * (cfg.flameWidth * 0.3 - trailBlend * 0.15);
         var cos_s = Math.cos(spread), sin_s = Math.sin(spread);
         var finalDx = combDx * cos_s - combDy * sin_s;
         var finalDy = combDx * sin_s + combDy * cos_s;
