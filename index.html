@@ -109,7 +109,6 @@
         <div class="row"><label>Gradient cutoff</label><input type="range" id="c-gradCut" min="0" max="15" value="0"><span id="v-gradCut">0</span></div>
         <div class="row"><label>Spawn skip</label><input type="range" id="c-spawnSkip" min="1" max="4" value="1"><span id="v-spawnSkip">1</span></div>
         <label><input type="checkbox" id="c-pooling" checked> Object pooling</label>
-        <label><input type="checkbox" id="c-useSprites" checked> Gradient sprites (fast)</label>
       </div>
     </div>
 
@@ -168,46 +167,7 @@
       spawnSkip: 1,       // spawn every N frames
       pooling: true,       // object pooling vs splice
       autoQuality: true,  // auto-reduce particles when FPS drops
-      useSprites: true    // pre-rendered gradient sprites instead of createRadialGradient
     };
-
-    // ========= GRADIENT SPRITES (pre-rendered for performance) =========
-    var SPRITE_SIZE = 128;
-    var FIRE_SPRITE_COUNT = 10; // age stages: 0=new(white-yellow) → 9=old(dark red)
-    var fireSprites = [];
-    var smokeSprite = null;
-
-    function generateSprites() {
-      fireSprites = [];
-      for (var si = 0; si < FIRE_SPRITE_COUNT; si++) {
-        var t = si / (FIRE_SPRITE_COUNT - 1); // 0=new, 1=dead
-        var inv = 1 - t;
-        var r = Math.min(255, 260 - t * 180);
-        var g = Math.min(255, 180 * inv * inv);
-        var b = Math.min(255, 80 * inv * inv * inv);
-        var cvs = document.createElement('canvas');
-        cvs.width = cvs.height = SPRITE_SIZE;
-        var sctx = cvs.getContext('2d');
-        var grad = sctx.createRadialGradient(SPRITE_SIZE/2, SPRITE_SIZE/2, 0, SPRITE_SIZE/2, SPRITE_SIZE/2, SPRITE_SIZE/2);
-        grad.addColorStop(0, 'rgba(' + ~~r + ',' + ~~g + ',' + ~~b + ',1)');
-        grad.addColorStop(0.4, 'rgba(' + ~~(r*0.8) + ',' + ~~(g*0.6) + ',0,0.6)');
-        grad.addColorStop(1, 'rgba(' + ~~(r*0.4) + ',0,0,0)');
-        sctx.fillStyle = grad;
-        sctx.fillRect(0, 0, SPRITE_SIZE, SPRITE_SIZE);
-        fireSprites.push(cvs);
-      }
-      // Smoke sprite (gray, soft)
-      smokeSprite = document.createElement('canvas');
-      smokeSprite.width = smokeSprite.height = SPRITE_SIZE;
-      var smctx = smokeSprite.getContext('2d');
-      var smGrad = smctx.createRadialGradient(SPRITE_SIZE/2, SPRITE_SIZE/2, 0, SPRITE_SIZE/2, SPRITE_SIZE/2, SPRITE_SIZE/2);
-      smGrad.addColorStop(0, 'rgba(80,80,85,1)');
-      smGrad.addColorStop(0.6, 'rgba(80,80,85,0.4)');
-      smGrad.addColorStop(1, 'rgba(60,60,65,0)');
-      smctx.fillStyle = smGrad;
-      smctx.fillRect(0, 0, SPRITE_SIZE, SPRITE_SIZE);
-    }
-    generateSprites();
 
     var collisionMode = 'bounce-explode';
 
@@ -344,7 +304,6 @@
       ['c-spawnSkip','spawnSkip',1,0,'v-spawnSkip'],
       ['c-pooling','pooling',null,null,'checkbox'],
       ['c-autoQuality','autoQuality',null,null,'checkbox'],
-      ['c-useSprites','useSprites',null,null,'checkbox']
     ];
     perfBindings.forEach(function(b) {
       var el = document.getElementById(b[0]); if (!el) return;
@@ -968,9 +927,12 @@
       // ====== RENDER ======
       // Fade trail
       ctx.globalCompositeOperation = 'source-over';
-      // Compensate fade for frame rate: at low FPS, fade harder to prevent ghosting
-      var fadeCorrected = Math.min(1, cfg.fadeAlpha * _dt);
-      ctx.fillStyle = 'rgba(0,0,0,' + fadeCorrected.toFixed(3) + ')';
+      // Frame-rate independent fade: exponential decay compensation
+      // At 60fps (dt=1): effectiveAlpha = fadeAlpha (original behavior)
+      // At 120fps (dt=0.5): weaker per frame but same visual speed
+      // At 30fps (dt=2): stronger per frame, same visual speed
+      var fadeCorrected = 1 - Math.pow(1 - cfg.fadeAlpha, _dt);
+      ctx.fillStyle = 'rgba(0,0,0,' + fadeCorrected.toFixed(4) + ')';
       ctx.fillRect(-10, -10, canvas.width + 20, canvas.height + 20);
 
       // --- Per-orb: Fire ---
@@ -1009,12 +971,7 @@
 
           var alpha = inv * inv * 0.5;
 
-          if (perf.useSprites && fireSprites.length > 0) {
-            // SPRITE MODE: pick pre-rendered sprite by age
-            var spriteIdx = Math.min(FIRE_SPRITE_COUNT - 1, ~~(t * FIRE_SPRITE_COUNT));
-            ctx.globalAlpha = alpha;
-            ctx.drawImage(fireSprites[spriteIdx], p.x - sz, p.y - sz, sz * 2, sz * 2);
-          } else if (perf.gradCutoff > 0 && sz < perf.gradCutoff) {
+          if (perf.gradCutoff > 0 && sz < perf.gradCutoff) {
             // CUTOFF MODE: simple circle for tiny particles
             var r = Math.min(255, 260 - t * 180);
             var g = Math.min(255, 180 * inv * inv);
@@ -1074,17 +1031,12 @@
           var alpha = m.alpha * m.life * (t < 0.1 ? t / 0.1 : 1);
           if (alpha < 0.005) { poolKill(o.smoke, i, m); continue; }
 
-          if (perf.useSprites && smokeSprite) {
-            ctx.globalAlpha = alpha;
-            ctx.drawImage(smokeSprite, m.x - m.size, m.y - m.size, m.size * 2, m.size * 2);
-          } else {
-            var grad = ctx.createRadialGradient(m.x, m.y, 0, m.x, m.y, m.size);
-            grad.addColorStop(0, 'rgba(' + ~~gray + ',' + ~~gray + ',' + ~~(gray+3) + ',' + alpha.toFixed(3) + ')');
-            grad.addColorStop(0.6, 'rgba(' + ~~gray + ',' + ~~gray + ',' + ~~(gray+3) + ',' + (alpha*0.4).toFixed(3) + ')');
-            grad.addColorStop(1, 'rgba(' + ~~gray + ',' + ~~gray + ',' + ~~(gray+3) + ',0)');
-            ctx.fillStyle = grad;
-            ctx.beginPath(); ctx.arc(m.x, m.y, m.size, 0, Math.PI * 2); ctx.fill();
-          }
+          var grad = ctx.createRadialGradient(m.x, m.y, 0, m.x, m.y, m.size);
+          grad.addColorStop(0, 'rgba(' + ~~gray + ',' + ~~gray + ',' + ~~(gray+3) + ',' + alpha.toFixed(3) + ')');
+          grad.addColorStop(0.6, 'rgba(' + ~~gray + ',' + ~~gray + ',' + ~~(gray+3) + ',' + (alpha*0.4).toFixed(3) + ')');
+          grad.addColorStop(1, 'rgba(' + ~~gray + ',' + ~~gray + ',' + ~~(gray+3) + ',0)');
+          ctx.fillStyle = grad;
+          ctx.beginPath(); ctx.arc(m.x, m.y, m.size, 0, Math.PI * 2); ctx.fill();
         }
       }
 
