@@ -67,8 +67,16 @@
 
     <!-- EXPLOSIONS (collapsible) -->
     <div class="section">
-      <div class="section-head" onclick="this.nextElementSibling.classList.toggle('collapsed')">&#9656; Explosions</div>
+      <div class="section-head" onclick="this.nextElementSibling.classList.toggle('collapsed')">&#9656; Collisions</div>
       <div class="section-body collapsed">
+        <div class="row"><label>Mode</label>
+          <select id="c-collisionMode" style="width:auto;">
+            <option value="destroy-explode">Destroy + Explosion</option>
+            <option value="bounce-explode">Bounce + Explosion</option>
+            <option value="bounce">Bounce (no FX)</option>
+            <option value="none">Pass through</option>
+          </select>
+        </div>
         <div class="row"><label>Blast power</label><input type="range" id="c-blastPower" min="2" max="30" value="10"><span id="v-blastPower">1.0</span></div>
         <div class="row"><label>Spark count</label><input type="range" id="c-sparkCount" min="5" max="80" value="40"><span id="v-sparkCount">40</span></div>
         <div class="row"><label>Fireball R</label><input type="range" id="c-fireballRadius" min="20" max="200" value="100"><span id="v-fireballRadius">100</span></div>
@@ -123,6 +131,10 @@
       smokeHeight:2.5,
       smokePuff:0.8
     };
+
+    var collisionMode = 'destroy-explode'; // destroy-explode | bounce-explode | bounce | none
+
+    document.getElementById('c-collisionMode').onchange = function() { collisionMode = this.value; };
 
     var EXPLOSION_DEFAULTS = {
       blastPower: 1.0,
@@ -630,20 +642,41 @@
       }
 
       // ====== COLLISION DETECTION ======
-      for (var i = 0; i < orbs.length; i++) {
-        for (var j = i + 1; j < orbs.length; j++) {
-          var a = orbs[i], b = orbs[j];
-          var dx = a.x - b.x, dy = a.y - b.y;
-          var dist = Math.sqrt(dx*dx + dy*dy);
-          if (dist < R * 2) {
-            // Midpoint
-            var mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
-            triggerExplosion(mx, my);
-            // Remove both orbs (j first since j > i)
-            orbs.splice(j, 1);
-            orbs.splice(i, 1);
-            i--; // adjust index
-            break;
+      if (collisionMode !== 'none') {
+        for (var ci = 0; ci < orbs.length; ci++) {
+          for (var cj = ci + 1; cj < orbs.length; cj++) {
+            var ca = orbs[ci], cb = orbs[cj];
+            var cdx = ca.x - cb.x, cdy = ca.y - cb.y;
+            var cdist = Math.sqrt(cdx*cdx + cdy*cdy);
+            if (cdist < R * 2 && cdist > 0.1) {
+              var cmx = (ca.x + cb.x) / 2, cmy = (ca.y + cb.y) / 2;
+
+              if (collisionMode === 'destroy-explode') {
+                triggerExplosion(cmx, cmy);
+                orbs.splice(cj, 1); orbs.splice(ci, 1);
+                ci--; break;
+
+              } else if (collisionMode === 'bounce-explode' || collisionMode === 'bounce') {
+                // Elastic bounce: push apart + swap velocities
+                var nx = cdx / cdist, ny = cdy / cdist; // normal from b→a
+                var overlap = R * 2 - cdist;
+                // Separate orbs
+                ca.x += nx * overlap * 0.5; ca.y += ny * overlap * 0.5;
+                cb.x -= nx * overlap * 0.5; cb.y -= ny * overlap * 0.5;
+                // Velocity reflection along collision normal
+                var relVx = ca.vx - cb.vx, relVy = ca.vy - cb.vy;
+                var dotN = relVx * nx + relVy * ny;
+                if (dotN < 0) { // approaching
+                  ca.vx -= dotN * nx * 0.8; ca.vy -= dotN * ny * 0.8;
+                  cb.vx += dotN * nx * 0.8; cb.vy += dotN * ny * 0.8;
+                  ca.flying = true; cb.flying = true;
+                }
+                // Explosion FX at contact point (bounce-explode only)
+                if (collisionMode === 'bounce-explode') {
+                  triggerExplosion(cmx, cmy);
+                }
+              }
+            }
           }
         }
       }
@@ -675,13 +708,15 @@
       }
 
       // ====== UPDATE FX ======
-      // Screen shake decay
+      // Screen shake decay (via CSS transform on body for real shake)
       if (screenShake.intensity > 0.1) {
         screenShake.x = (Math.random() - 0.5) * screenShake.intensity;
         screenShake.y = (Math.random() - 0.5) * screenShake.intensity;
+        document.body.style.transform = 'translate(' + screenShake.x.toFixed(1) + 'px,' + screenShake.y.toFixed(1) + 'px)';
         screenShake.intensity *= Math.pow(screenShake.decay, _dt);
       } else {
         screenShake.x = 0; screenShake.y = 0; screenShake.intensity = 0;
+        document.body.style.transform = '';
       }
 
       // Screen flash decay
@@ -742,9 +777,6 @@
       }
 
       // ====== RENDER ======
-      X.save();
-      X.translate(screenShake.x, screenShake.y);
-
       // Fade trail
       X.globalCompositeOperation = 'source-over';
       X.fillStyle = 'rgba(0,0,0,' + cfg.fadeAlpha + ')';
@@ -976,7 +1008,7 @@
         }
       }
 
-      X.restore(); // end screen shake translate
+      // (screen shake via CSS body.transform, no canvas restore needed)
 
       // --- Screen Flash overlay ---
       if (screenFlash.alpha > 0.005) {
