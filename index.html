@@ -82,6 +82,8 @@
         <div class="row"><label>Spark count</label><input type="range" id="c-sparkCount" min="5" max="80" value="40"><span id="v-sparkCount">40</span></div>
         <div class="row"><label>Fireball R</label><input type="range" id="c-fireballRadius" min="20" max="200" value="100"><span id="v-fireballRadius">100</span></div>
         <div class="row"><label>Shockwave R</label><input type="range" id="c-shockwaveRadius" min="50" max="500" value="300"><span id="v-shockwaveRadius">300</span></div>
+        <div class="row"><label>Wave force</label><input type="range" id="c-blastWaveForce" min="0" max="30" value="15"><span id="v-blastWaveForce">15</span></div>
+        <div class="row"><label>Wave radius</label><input type="range" id="c-blastWaveRadius" min="50" max="800" value="400"><span id="v-blastWaveRadius">400</span></div>
         <div class="row"><label>Shake</label><input type="range" id="c-shakeIntensity" min="0" max="15" value="7"><span id="v-shakeIntensity">0.7</span></div>
         <div class="row"><label>Flash</label><input type="range" id="c-flashIntensity" min="0" max="15" value="8"><span id="v-flashIntensity">0.8</span></div>
         <div class="row"><label>Debris</label><input type="range" id="c-debrisCount" min="0" max="30" value="12"><span id="v-debrisCount">12</span></div>
@@ -143,6 +145,8 @@
       sparkCount: 40,
       fireballRadius: 100,
       shockwaveRadius: 300,
+      blastWaveForce: 15,
+      blastWaveRadius: 400,
       shakeIntensity: 0.7,
       flashIntensity: 0.8,
       debrisCount: 12,
@@ -207,6 +211,8 @@
       ['c-sparkCount','sparkCount',1,0,'v-sparkCount'],
       ['c-fireballRadius','fireballRadius',1,0,'v-fireballRadius'],
       ['c-shockwaveRadius','shockwaveRadius',1,0,'v-shockwaveRadius'],
+      ['c-blastWaveForce','blastWaveForce',1,0,'v-blastWaveForce'],
+      ['c-blastWaveRadius','blastWaveRadius',1,0,'v-blastWaveRadius'],
       ['c-shakeIntensity','shakeIntensity',0.1,1,'v-shakeIntensity'],
       ['c-flashIntensity','flashIntensity',0.1,1,'v-flashIntensity'],
       ['c-debrisCount','debrisCount',1,0,'v-debrisCount'],
@@ -387,6 +393,27 @@
 
     function triggerExplosion(ex, ey) {
       var pw = expCfg.blastPower;
+
+      // Blast wave: push all surviving orbs away from epicenter
+      var waveForce = expCfg.blastWaveForce;
+      var waveRadius = expCfg.blastWaveRadius;
+      if (waveForce > 0) {
+        for (var wi = 0; wi < orbs.length; wi++) {
+          var wo = orbs[wi];
+          var wdx = wo.x - ex, wdy = wo.y - ey;
+          var wdist = Math.sqrt(wdx * wdx + wdy * wdy);
+          if (wdist < 1) continue; // skip self (epicenter)
+          if (wdist > waveRadius) continue; // out of range
+          // Force falls off with distance (inverse square, clamped)
+          var falloff = 1 - wdist / waveRadius;
+          falloff = falloff * falloff; // quadratic for more dramatic near-effect
+          var push = waveForce * pw * falloff;
+          var nx = wdx / wdist, ny = wdy / wdist;
+          wo.vx += nx * push;
+          wo.vy += ny * push;
+          wo.flying = true;
+        }
+      }
 
       // Screen flash
       screenFlash.alpha = expCfg.flashIntensity * pw;
