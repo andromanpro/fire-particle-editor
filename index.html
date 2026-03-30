@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>Lava Orb — Fire v4</title>
+  <title>Lava Orb — Fire v5 (Multi-Orb + Explosions)</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body { background: #000; overflow: hidden; font-family: -apple-system, sans-serif; }
@@ -27,9 +27,14 @@
   </style>
 </head>
 <body>
-  <div id="info">Drag & throw the orb<br><span id="dbg"></span></div>
+  <div id="info">Drag & throw orbs | Collisions = Explosions<br><span id="dbg"></span></div>
   <div id="panel">
-    <div style="font-weight:700;margin-bottom:6px;">🔥 Fire Controls</div>
+    <div style="font-weight:700;margin-bottom:6px;">Fire Controls</div>
+    <!-- MULTI-ORB BUTTONS -->
+    <div style="margin-bottom:6px;">
+      <button id="btn-add-orb">+ Add Orb</button>
+      <button id="btn-clear-all">Clear All</button>
+    </div>
     <!-- MAIN CONTROLS -->
     <label><input type="checkbox" id="c-fire" checked> Fire</label>
     <label><input type="checkbox" id="c-smoke-move" checked> Smoke (moving)</label>
@@ -44,19 +49,34 @@
 
     <!-- ADVANCED (collapsible) -->
     <div class="section">
-      <div class="section-head" onclick="this.nextElementSibling.classList.toggle('collapsed')">▸ Advanced</div>
+      <div class="section-head" onclick="this.nextElementSibling.classList.toggle('collapsed')">&#9656; Advanced</div>
       <div class="section-body collapsed">
         <div class="row"><label>Spark rate</label><input type="range" id="c-sparkrate" min="0" max="20" value="2"><span id="v-sparkrate">2</span></div>
         <div class="row"><label>Turbulence</label><input type="range" id="c-turb" min="0" max="20" value="10"><span id="v-turb">1.0</span></div>
         <div class="row"><label>Taper</label><input type="range" id="c-taper" min="-20" max="30" value="1"><span id="v-taper">0.01</span></div>
         <div class="row"><label>Height</label><input type="range" id="c-height" min="5" max="50" value="38"><span id="v-height">3.8</span></div>
         <div class="row"><label>Width</label><input type="range" id="c-width" min="2" max="20" value="20"><span id="v-width">2.0</span></div>
-        <div class="row"><label>Spawn arc °</label><input type="range" id="c-arc" min="30" max="360" value="360"><span id="v-arc">360</span></div>
+        <div class="row"><label>Spawn arc deg</label><input type="range" id="c-arc" min="30" max="360" value="360"><span id="v-arc">360</span></div>
         <div class="row"><label>Spawn offset</label><input type="range" id="c-spoff" min="0" max="15" value="6"><span id="v-spoff">0.6</span></div>
         <div class="row"><label>Buoyancy</label><input type="range" id="c-buoy" min="0" max="15" value="13"><span id="v-buoy">0.13</span></div>
         <div class="row"><label>Smoke size</label><input type="range" id="c-smsize" min="5" max="40" value="20"><span id="v-smsize">20</span></div>
         <div class="row"><label>Smoke height</label><input type="range" id="c-smheight" min="10" max="50" value="25"><span id="v-smheight">2.5</span></div>
         <div class="row"><label>Smoke puff</label><input type="range" id="c-smpuff" min="0" max="20" value="8"><span id="v-smpuff">0.8</span></div>
+      </div>
+    </div>
+
+    <!-- EXPLOSIONS (collapsible) -->
+    <div class="section">
+      <div class="section-head" onclick="this.nextElementSibling.classList.toggle('collapsed')">&#9656; Explosions</div>
+      <div class="section-body collapsed">
+        <div class="row"><label>Blast power</label><input type="range" id="c-blastPower" min="2" max="30" value="10"><span id="v-blastPower">1.0</span></div>
+        <div class="row"><label>Spark count</label><input type="range" id="c-sparkCount" min="5" max="80" value="40"><span id="v-sparkCount">40</span></div>
+        <div class="row"><label>Fireball R</label><input type="range" id="c-fireballRadius" min="20" max="200" value="100"><span id="v-fireballRadius">100</span></div>
+        <div class="row"><label>Shockwave R</label><input type="range" id="c-shockwaveRadius" min="50" max="500" value="300"><span id="v-shockwaveRadius">300</span></div>
+        <div class="row"><label>Shake</label><input type="range" id="c-shakeIntensity" min="0" max="15" value="7"><span id="v-shakeIntensity">0.7</span></div>
+        <div class="row"><label>Flash</label><input type="range" id="c-flashIntensity" min="0" max="15" value="8"><span id="v-flashIntensity">0.8</span></div>
+        <div class="row"><label>Debris</label><input type="range" id="c-debrisCount" min="0" max="30" value="12"><span id="v-debrisCount">12</span></div>
+        <div class="row"><label>Smoke puffs</label><input type="range" id="c-smokeCount" min="0" max="30" value="15"><span id="v-smokeCount">15</span></div>
       </div>
     </div>
 
@@ -71,7 +91,7 @@
       </div>
       <div style="margin-top:4px;">
         <select id="preset-list" style="width:100%;">
-          <option value="">— built-in —</option>
+          <option value="">-- built-in --</option>
           <option value="campfire">Campfire (gentle wrap)</option>
           <option value="torch">Torch (tall teardrop)</option>
           <option value="inferno">Inferno (chaotic)</option>
@@ -100,8 +120,19 @@
       taper:0.01, flameHeight:3.8, flameWidth:2.0,
       spawnArc:360, spawnOffset:0.6, buoyancy:0.13,
       glowIntensity:28, orbOpacity:55, smokeSize:20,
-      smokeHeight:2.5,   // how far above orb smoke spawns (multiplier of R)
-      smokePuff:0.8      // intermittent "chading" — 0=constant, 1=very puffy
+      smokeHeight:2.5,
+      smokePuff:0.8
+    };
+
+    var EXPLOSION_DEFAULTS = {
+      blastPower: 1.0,
+      sparkCount: 40,
+      fireballRadius: 100,
+      shockwaveRadius: 300,
+      shakeIntensity: 0.7,
+      flashIntensity: 0.8,
+      debrisCount: 12,
+      smokeCount: 15
     };
 
     var PRESETS = {
@@ -125,7 +156,11 @@
         buoyancy:0.05, fadeAlpha:0.02, sparkRate:10, glowIntensity:20, orbOpacity:70, smokeSize:8, smokeHeight:2.5, smokePuff:0.2 }
     };
 
-    var cfg = {}; for (var k in DEFAULTS) cfg[k] = DEFAULTS[k];
+    var cfg = {};
+    for (var k in DEFAULTS) cfg[k] = DEFAULTS[k];
+
+    var expCfg = {};
+    for (var k in EXPLOSION_DEFAULTS) expCfg[k] = EXPLOSION_DEFAULTS[k];
 
     // ========= BIND CONTROLS =========
     var bindings = [
@@ -152,6 +187,17 @@
       ['c-smpuff','smokePuff',0.1,1,'v-smpuff']
     ];
 
+    var expBindings = [
+      ['c-blastPower','blastPower',0.1,1,'v-blastPower'],
+      ['c-sparkCount','sparkCount',1,0,'v-sparkCount'],
+      ['c-fireballRadius','fireballRadius',1,0,'v-fireballRadius'],
+      ['c-shockwaveRadius','shockwaveRadius',1,0,'v-shockwaveRadius'],
+      ['c-shakeIntensity','shakeIntensity',0.1,1,'v-shakeIntensity'],
+      ['c-flashIntensity','flashIntensity',0.1,1,'v-flashIntensity'],
+      ['c-debrisCount','debrisCount',1,0,'v-debrisCount'],
+      ['c-smokeCount','smokeCount',1,0,'v-smokeCount']
+    ];
+
     function syncUI() {
       bindings.forEach(function(b) {
         var el = document.getElementById(b[0]);
@@ -160,6 +206,13 @@
         el.value = Math.round(cfg[b[1]] / b[2]);
         var disp = document.getElementById(b[4]);
         if (disp) disp.textContent = cfg[b[1]].toFixed ? cfg[b[1]].toFixed(b[3]) : cfg[b[1]];
+      });
+      expBindings.forEach(function(b) {
+        var el = document.getElementById(b[0]);
+        if (!el) return;
+        el.value = Math.round(expCfg[b[1]] / b[2]);
+        var disp = document.getElementById(b[4]);
+        if (disp) disp.textContent = expCfg[b[1]].toFixed ? expCfg[b[1]].toFixed(b[3]) : expCfg[b[1]];
       });
     }
 
@@ -173,17 +226,31 @@
         if (disp) disp.textContent = cfg[b[1]].toFixed(b[3]);
       };
     });
+
+    expBindings.forEach(function(b) {
+      var el = document.getElementById(b[0]);
+      if (!el) return;
+      el.oninput = el.onchange = function() {
+        expCfg[b[1]] = +this.value * b[2];
+        var disp = document.getElementById(b[4]);
+        if (disp) disp.textContent = expCfg[b[1]].toFixed(b[3]);
+      };
+    });
+
     syncUI();
 
     // Reset
     document.getElementById('btn-reset').onclick = function() {
       for (var k in DEFAULTS) cfg[k] = DEFAULTS[k];
+      for (var k in EXPLOSION_DEFAULTS) expCfg[k] = EXPLOSION_DEFAULTS[k];
       syncUI();
     };
 
     // Save preset to JSON file
     document.getElementById('btn-save').onclick = function() {
-      var data = {}; for (var k in cfg) if (typeof cfg[k] !== 'function') data[k] = cfg[k];
+      var data = {};
+      for (var k in cfg) if (typeof cfg[k] !== 'function') data[k] = cfg[k];
+      for (var k in expCfg) data['exp_' + k] = expCfg[k];
       var blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
       var a = document.createElement('a'); a.href = URL.createObjectURL(blob);
       a.download = 'lava-fire-preset-' + Date.now() + '.json'; a.click();
@@ -198,7 +265,14 @@
       reader.onload = function(e) {
         try {
           var data = JSON.parse(e.target.result);
-          for (var k in data) if (k in cfg) cfg[k] = data[k];
+          for (var k in data) {
+            if (k.indexOf('exp_') === 0) {
+              var ek = k.substring(4);
+              if (ek in expCfg) expCfg[ek] = data[k];
+            } else if (k in cfg) {
+              cfg[k] = data[k];
+            }
+          }
           syncUI();
         } catch(err) { alert('Invalid preset file'); }
       };
@@ -210,47 +284,234 @@
     document.getElementById('btn-apply-preset').onclick = function() {
       var name = document.getElementById('preset-list').value;
       if (!name || !PRESETS[name]) return;
-      // Reset to defaults first, then apply preset
       for (var k in DEFAULTS) cfg[k] = DEFAULTS[k];
       var p = PRESETS[name];
       for (var k in p) if (k in cfg) cfg[k] = p[k];
       syncUI();
     };
 
-    // ========= ORB STATE =========
+    // ========= MULTI-ORB SYSTEM =========
     var R = 28;
-    var ox = C.width / 2, oy = C.height / 2;
-    var vx = 0, vy = 0;
-    var dragging = false, dragOff = {x:0, y:0};
-    var flying = false; var hist = [];
+    var orbs = [];
+
+    function createOrb(x, y) {
+      return {
+        x: x, y: y, vx: 0, vy: 0,
+        fire: [], sparks: [], smoke: [],
+        dragging: false, flying: false,
+        hist: [], dragOff: {x:0, y:0},
+        smokeAccum: 0
+      };
+    }
+
+    // Start with one orb at center
+    orbs.push(createOrb(C.width / 2, C.height / 2));
+
+    // Add Orb button
+    document.getElementById('btn-add-orb').onclick = function() {
+      var nx = 100 + Math.random() * (C.width - 200);
+      var ny = 100 + Math.random() * (C.height - 200);
+      orbs.push(createOrb(nx, ny));
+    };
+
+    // Clear All button
+    document.getElementById('btn-clear-all').onclick = function() {
+      orbs = [];
+      orbs.push(createOrb(C.width / 2, C.height / 2));
+    };
+
+    // ========= DRAG / THROW =========
+    var draggedOrb = null;
 
     C.addEventListener('mousedown', function(e) {
-      var dx = e.clientX - ox, dy = e.clientY - oy;
-      if (dx*dx + dy*dy < (R+60)*(R+60)) {
-        dragging = true; flying = false; vx = 0; vy = 0;
-        dragOff.x = dx; dragOff.y = dy;
-        hist = [{x:e.clientX, y:e.clientY, t:Date.now()}];
+      for (var i = orbs.length - 1; i >= 0; i--) {
+        var o = orbs[i];
+        var dx = e.clientX - o.x, dy = e.clientY - o.y;
+        if (dx*dx + dy*dy < (R+60)*(R+60)) {
+          draggedOrb = o;
+          o.dragging = true; o.flying = false; o.vx = 0; o.vy = 0;
+          o.dragOff.x = dx; o.dragOff.y = dy;
+          o.hist = [{x:e.clientX, y:e.clientY, t:Date.now()}];
+          break;
+        }
       }
     });
+
     document.addEventListener('mousemove', function(e) {
-      if (!dragging) return;
-      ox = e.clientX - dragOff.x; oy = e.clientY - dragOff.y;
-      hist.push({x:e.clientX, y:e.clientY, t:Date.now()});
-      if (hist.length > 6) hist.shift();
+      if (!draggedOrb) return;
+      draggedOrb.x = e.clientX - draggedOrb.dragOff.x;
+      draggedOrb.y = e.clientY - draggedOrb.dragOff.y;
+      draggedOrb.hist.push({x:e.clientX, y:e.clientY, t:Date.now()});
+      if (draggedOrb.hist.length > 6) draggedOrb.hist.shift();
     });
+
     document.addEventListener('mouseup', function() {
-      if (!dragging) return; dragging = false;
-      if (hist.length >= 2) {
-        var a = hist[0], b = hist[hist.length-1];
+      if (!draggedOrb) return;
+      var o = draggedOrb;
+      o.dragging = false;
+      if (o.hist.length >= 2) {
+        var a = o.hist[0], b = o.hist[o.hist.length-1];
         var dt = Math.max(1, b.t - a.t);
-        vx = (b.x - a.x) / dt * 16; vy = (b.y - a.y) / dt * 16;
-        if (vx*vx + vy*vy > 1) flying = true;
+        o.vx = (b.x - a.x) / dt * 16;
+        o.vy = (b.y - a.y) / dt * 16;
+        if (o.vx*o.vx + o.vy*o.vy > 1) o.flying = true;
       }
+      draggedOrb = null;
     });
 
-    // ========= PARTICLES =========
-    var fire = [], sparks = [], smoke = [];
+    // ========= FX SYSTEM (global) =========
+    var fxParticles = [];   // sparks, fire, debris, embers, smoke — all with .type
+    var fxFireballs = [];
+    var fxShockwaves = [];
+    var screenShake = {x: 0, y: 0, intensity: 0, decay: 0.9};
+    var screenFlash = {alpha: 0, decay: 0.92};
 
+    function easeOutExpo(t) {
+      return t >= 1 ? 1 : 1 - Math.pow(2, -10 * t);
+    }
+
+    function triggerExplosion(ex, ey) {
+      var pw = expCfg.blastPower;
+
+      // Screen flash
+      screenFlash.alpha = expCfg.flashIntensity * pw;
+
+      // Screen shake
+      screenShake.intensity = expCfg.shakeIntensity * 20 * pw;
+
+      // T=0: Shockwave + initial sparks
+      for (var i = 0; i < expCfg.sparkCount * pw; i++) {
+        var angle = Math.random() * Math.PI * 2;
+        var spd = (3 + Math.random() * 12) * pw;
+        fxParticles.push({
+          type: 'spark', x: ex, y: ey,
+          vx: Math.cos(angle) * spd, vy: Math.sin(angle) * spd,
+          prevX: ex, prevY: ey,
+          life: 0.6 + Math.random() * 0.6,
+          maxLife: 0.6 + Math.random() * 0.6,
+          size: 1.5 + Math.random() * 2,
+          r: 255, g: 200 + Math.random() * 55, b: 50 + Math.random() * 100
+        });
+      }
+
+      // Shockwave rings
+      fxShockwaves.push({
+        x: ex, y: ey, radius: 0,
+        maxRadius: expCfg.shockwaveRadius * pw,
+        life: 0, maxLife: 0.6, lineWidth: 6 * pw
+      });
+
+      // T=50ms: Fireballs
+      setTimeout(function() {
+        var fbCount = 3 + Math.floor(pw * 2);
+        for (var i = 0; i < fbCount; i++) {
+          var angle = Math.random() * Math.PI * 2;
+          var dist = Math.random() * 30 * pw;
+          fxFireballs.push({
+            x: ex + Math.cos(angle) * dist,
+            y: ey + Math.sin(angle) * dist,
+            radius: 0,
+            maxRadius: (expCfg.fireballRadius * (0.5 + Math.random() * 0.5)) * pw,
+            life: 0, maxLife: 0.5 + Math.random() * 0.3,
+            delay: Math.random() * 0.05
+          });
+        }
+
+        // Fire burst particles
+        for (var i = 0; i < 20 * pw; i++) {
+          var angle = Math.random() * Math.PI * 2;
+          var spd = (1 + Math.random() * 5) * pw;
+          fxParticles.push({
+            type: 'fire', x: ex, y: ey,
+            vx: Math.cos(angle) * spd, vy: Math.sin(angle) * spd,
+            life: 0.3 + Math.random() * 0.4,
+            maxLife: 0.3 + Math.random() * 0.4,
+            size: 8 + Math.random() * 15 * pw,
+            r: 255, g: 100 + Math.random() * 100, b: 0
+          });
+        }
+      }, 50);
+
+      // T=100ms: Debris + embers
+      setTimeout(function() {
+        for (var i = 0; i < expCfg.debrisCount * pw; i++) {
+          var angle = Math.random() * Math.PI * 2;
+          var spd = (2 + Math.random() * 6) * pw;
+          fxParticles.push({
+            type: 'debris', x: ex, y: ey,
+            vx: Math.cos(angle) * spd, vy: Math.sin(angle) * spd - 2 * pw,
+            life: 0.8 + Math.random() * 1.0,
+            maxLife: 0.8 + Math.random() * 1.0,
+            size: 3 + Math.random() * 5,
+            rotation: Math.random() * Math.PI * 2,
+            rotSpeed: (Math.random() - 0.5) * 8
+          });
+        }
+
+        // Embers (tiny rising dots)
+        for (var i = 0; i < 15 * pw; i++) {
+          var angle = Math.random() * Math.PI * 2;
+          var spd = (0.5 + Math.random() * 2) * pw;
+          fxParticles.push({
+            type: 'ember', x: ex + (Math.random()-0.5)*40, y: ey + (Math.random()-0.5)*40,
+            vx: Math.cos(angle) * spd, vy: -1 - Math.random() * 3 * pw,
+            life: 1.0 + Math.random() * 1.5,
+            maxLife: 1.0 + Math.random() * 1.5,
+            size: 1 + Math.random() * 2.5,
+            r: 255, g: 150 + Math.random() * 100, b: 0
+          });
+        }
+      }, 100);
+
+      // T=200ms: Secondary explosion (smaller)
+      setTimeout(function() {
+        var secPw = pw * 0.5;
+        fxShockwaves.push({
+          x: ex + (Math.random()-0.5)*30, y: ey + (Math.random()-0.5)*30,
+          radius: 0, maxRadius: expCfg.shockwaveRadius * secPw * 0.6,
+          life: 0, maxLife: 0.4, lineWidth: 3 * pw
+        });
+        fxFireballs.push({
+          x: ex + (Math.random()-0.5)*40, y: ey + (Math.random()-0.5)*40,
+          radius: 0, maxRadius: expCfg.fireballRadius * secPw * 0.7,
+          life: 0, maxLife: 0.4, delay: 0
+        });
+        // Additional sparks
+        for (var i = 0; i < 10 * pw; i++) {
+          var angle = Math.random() * Math.PI * 2;
+          var spd = (2 + Math.random() * 8) * secPw;
+          fxParticles.push({
+            type: 'spark', x: ex, y: ey,
+            vx: Math.cos(angle) * spd, vy: Math.sin(angle) * spd,
+            prevX: ex, prevY: ey,
+            life: 0.4 + Math.random() * 0.4,
+            maxLife: 0.4 + Math.random() * 0.4,
+            size: 1 + Math.random() * 2,
+            r: 255, g: 180 + Math.random() * 75, b: 30 + Math.random() * 70
+          });
+        }
+      }, 200);
+
+      // T=350ms: Smoke puffs
+      setTimeout(function() {
+        for (var i = 0; i < expCfg.smokeCount * pw; i++) {
+          var angle = Math.random() * Math.PI * 2;
+          var dist = Math.random() * 50 * pw;
+          fxParticles.push({
+            type: 'smoke',
+            x: ex + Math.cos(angle) * dist,
+            y: ey + Math.sin(angle) * dist,
+            vx: Math.cos(angle) * 0.5, vy: -0.5 - Math.random() * 1.5,
+            life: 1.5 + Math.random() * 1.5,
+            maxLife: 1.5 + Math.random() * 1.5,
+            size: 15 + Math.random() * 30 * pw,
+            growRate: 0.3 + Math.random() * 0.5
+          });
+        }
+      }, 350);
+    }
+
+    // ========= PER-ORB PARTICLE FUNCTIONS =========
     // Proper angle blend via atan2 (avoids wrapping artifacts)
     function blendAngle(a1, a2, t) {
       return Math.atan2(
@@ -259,39 +520,29 @@
       );
     }
 
-    function spawnFire(count) {
-      var speed = Math.sqrt(vx*vx + vy*vy);
-      var trailAngle = Math.atan2(-vy, -vx);
+    function spawnFire(orb, count) {
+      var speed = Math.sqrt(orb.vx*orb.vx + orb.vy*orb.vy);
+      var trailAngle = Math.atan2(-orb.vy, -orb.vx);
       var trailBlend = Math.min(1, speed / 8);
-
-      // Flame direction: up at rest, trail when moving (proper angle blend)
       var flameDir = blendAngle(-Math.PI / 2, trailAngle, trailBlend);
-
-      // Spawn arc
       var arcRad = cfg.spawnArc / 180 * Math.PI;
-      var arcCenter = flameDir + Math.PI; // spawn opposite to flame direction
+      var arcCenter = flameDir + Math.PI;
 
       for (var i = 0; i < count; i++) {
-        // Spawn on orb surface within arc
         var spawnAngle = arcCenter + (Math.random() - 0.5) * arcRad;
         var spawnR = R * cfg.spawnOffset;
-        var px = ox + Math.cos(spawnAngle) * spawnR;
-        var py = oy + Math.sin(spawnAngle) * spawnR;
+        var px = orb.x + Math.cos(spawnAngle) * spawnR;
+        var py = orb.y + Math.sin(spawnAngle) * spawnR;
 
-        // Velocity direction: blend outward (from surface) + flame direction
-        // Use VECTOR addition, not angle arithmetic
-        var outDx = Math.cos(spawnAngle);  // outward from surface
+        var outDx = Math.cos(spawnAngle);
         var outDy = Math.sin(spawnAngle);
-        var flameDx = Math.cos(flameDir);  // flame direction
+        var flameDx = Math.cos(flameDir);
         var flameDy = Math.sin(flameDir);
-        // At rest: 40% outward + 60% up. Moving: mostly flame direction
         var restW = 1 - trailBlend;
         var combDx = (outDx * 0.4 + flameDx * 0.6) * restW + flameDx * trailBlend;
         var combDy = (outDy * 0.4 + flameDy * 0.6) * restW + flameDy * trailBlend;
-        // Normalize
         var combLen = Math.sqrt(combDx * combDx + combDy * combDy) || 1;
         combDx /= combLen; combDy /= combLen;
-        // Add random spread
         var spread = (Math.random() - 0.5) * (0.6 - trailBlend * 0.3);
         var cos_s = Math.cos(spread), sin_s = Math.sin(spread);
         var finalDx = combDx * cos_s - combDy * sin_s;
@@ -299,11 +550,10 @@
 
         var mainSpeed = (1.0 + Math.random() * 2.0) * cfg.flameHeight;
 
-        fire.push({
+        orb.fire.push({
           x: px, y: py,
           vx: finalDx * mainSpeed,
           vy: finalDy * mainSpeed,
-          // Store flame axis for taper (direction + origin)
           fax: flameDx, fay: flameDy,
           life: 0,
           maxLife: cfg.baseLife + Math.random() * cfg.baseLife * 0.4,
@@ -312,49 +562,40 @@
       }
     }
 
-    function spawnSparks(count) {
-      var speed = Math.sqrt(vx*vx + vy*vy);
-      var ta = Math.atan2(-vy, -vx);
+    function spawnSparks(orb, count) {
+      var speed = Math.sqrt(orb.vx*orb.vx + orb.vy*orb.vy);
+      var ta = Math.atan2(-orb.vy, -orb.vx);
       var blend = Math.min(1, speed / 6);
       for (var i = 0; i < count; i++) {
         var angle = ta * blend + (-Math.PI/2) * (1 - blend) + (Math.random()-0.5) * Math.PI * (0.8 - blend*0.4);
         var spd = 4 + Math.random() * 6 + speed * 0.5;
-        sparks.push({
-          x: ox + (Math.random()-0.5) * R * 0.5,
-          y: oy + (Math.random()-0.5) * R * 0.3,
+        orb.sparks.push({
+          x: orb.x + (Math.random()-0.5) * R * 0.5,
+          y: orb.y + (Math.random()-0.5) * R * 0.3,
           vx: Math.cos(angle) * spd, vy: Math.sin(angle) * spd,
           life: 15 + Math.random() * 15, size: 1 + Math.random() * 2
         });
       }
     }
 
-    var _smokeAccum = 0; // accumulator for intermittent puffing
-
-    function spawnSmoke(count) {
-      var speed = Math.sqrt(vx*vx + vy*vy);
+    function spawnSmoke(orb, count) {
+      var speed = Math.sqrt(orb.vx*orb.vx + orb.vy*orb.vy);
       var trailBlend = Math.min(1, speed / 8);
-      var flameDir = blendAngle(-Math.PI / 2, Math.atan2(-vy, -vx), trailBlend);
-
-      // Smoke spawns at the TIP of the flame (above/beyond orb along flame direction)
+      var flameDir = blendAngle(-Math.PI / 2, Math.atan2(-orb.vy, -orb.vx), trailBlend);
       var tipDist = R * cfg.smokeHeight;
 
       for (var i = 0; i < count; i++) {
-        var sx = ox + Math.cos(flameDir) * tipDist + (Math.random()-0.5) * R * 0.4;
-        var sy = oy + Math.sin(flameDir) * tipDist + (Math.random()-0.5) * R * 0.4;
-
-        // Velocity: always rises (buoyancy) + slight drift from flame direction
-        // When moving: continues along flame dir then curves upward
-        var upBias = 0.7; // how much to go up vs continue flame dir
+        var sx = orb.x + Math.cos(flameDir) * tipDist + (Math.random()-0.5) * R * 0.4;
+        var sy = orb.y + Math.sin(flameDir) * tipDist + (Math.random()-0.5) * R * 0.4;
+        var upBias = 0.7;
         var svx = Math.cos(flameDir) * 0.3 * (1-upBias) + (Math.random()-0.5) * 0.15;
-        var svy = -0.8 - Math.random() * 0.6; // always rises
-
-        // Wispy: small starting size, grows as it rises
+        var svy = -0.8 - Math.random() * 0.6;
         var startSize = cfg.smokeSize * (0.3 + Math.random() * 0.4);
 
-        smoke.push({ x:sx, y:sy, vx:svx, vy:svy,
+        orb.smoke.push({ x:sx, y:sy, vx:svx, vy:svy,
           size: startSize,
           life: 1.0,
-          alpha: 0.15 + Math.random() * 0.12 // subtle, not in-your-face
+          alpha: 0.15 + Math.random() * 0.12
         });
       }
     }
@@ -367,173 +608,394 @@
       _lt = ts;
       _fc++; if (ts - _ft > 500) { _fps = Math.round(_fc * 1000 / (ts - _ft)); _fc = 0; _ft = ts; }
 
-      // Physics
-      if (flying && !dragging) {
-        vy += 0.15 * _dt; vx *= Math.pow(0.998, _dt);
-        ox += vx * _dt; oy += vy * _dt;
-        if (oy > C.height - R) { oy = C.height - R; vy = -vy * 0.55; if (Math.abs(vy) < 0.5) { flying = false; vx = vy = 0; } }
-        if (oy < R) { oy = R; vy = -vy * 0.55; }
-        if (ox < R) { ox = R; vx = -vx * 0.55; }
-        if (ox > C.width - R) { ox = C.width - R; vx = -vx * 0.55; }
-      }
-      if (dragging && hist.length >= 2) {
-        var a = hist[hist.length-2], b = hist[hist.length-1];
-        var dt2 = Math.max(1, b.t - a.t);
-        vx = (b.x - a.x) / dt2 * 16; vy = (b.y - a.y) / dt2 * 16;
-      }
-      if (!dragging && !flying) { vx *= 0.92; vy *= 0.92; }
+      var dtSec = _dt * 16.667 / 1000; // delta in seconds for FX
 
-      var speed = Math.sqrt(vx*vx + vy*vy);
-
-      // Spawn
-      if (cfg.fire) {
-        var rate = Math.max(3, 8 + speed * 2);
-        if (fire.length < cfg.maxParticles) spawnFire(Math.min(rate, cfg.maxParticles - fire.length));
+      // ====== ORB PHYSICS ======
+      for (var oi = 0; oi < orbs.length; oi++) {
+        var o = orbs[oi];
+        if (o.flying && !o.dragging) {
+          o.vy += 0.15 * _dt; o.vx *= Math.pow(0.998, _dt);
+          o.x += o.vx * _dt; o.y += o.vy * _dt;
+          if (o.y > C.height - R) { o.y = C.height - R; o.vy = -o.vy * 0.55; if (Math.abs(o.vy) < 0.5) { o.flying = false; o.vx = o.vy = 0; } }
+          if (o.y < R) { o.y = R; o.vy = -o.vy * 0.55; }
+          if (o.x < R) { o.x = R; o.vx = -o.vx * 0.55; }
+          if (o.x > C.width - R) { o.x = C.width - R; o.vx = -o.vx * 0.55; }
+        }
+        if (o.dragging && o.hist.length >= 2) {
+          var a = o.hist[o.hist.length-2], b = o.hist[o.hist.length-1];
+          var dt2 = Math.max(1, b.t - a.t);
+          o.vx = (b.x - a.x) / dt2 * 16; o.vy = (b.y - a.y) / dt2 * 16;
+        }
+        if (!o.dragging && !o.flying) { o.vx *= 0.92; o.vy *= 0.92; }
       }
-      if (cfg.sparks && cfg.sparkRate > 0 && Math.random() < cfg.sparkRate / 100 + speed * 0.02)
-        spawnSparks(1 + Math.floor(speed * 0.2));
-      // Smoke: separate idle vs moving
-      var smokeActive = (speed > 1.5 && cfg.smokeMove) || (speed <= 1.5 && cfg.smokeIdle);
-      if (smokeActive) {
-        _smokeAccum += _dt;
-        var puffCycle = 30 + cfg.smokePuff * 40;
-        var puffPhase = (_smokeAccum % puffCycle) / puffCycle;
-        var puffRate = cfg.smokePuff > 0.05
-          ? Math.max(0, Math.sin(puffPhase * Math.PI * 2) * 0.5 + 0.5)
-          : 1;
-        if (Math.random() < 0.12 * puffRate + 0.03) {
-          spawnSmoke(puffRate > 0.7 ? 2 : 1);
+
+      // ====== COLLISION DETECTION ======
+      for (var i = 0; i < orbs.length; i++) {
+        for (var j = i + 1; j < orbs.length; j++) {
+          var a = orbs[i], b = orbs[j];
+          var dx = a.x - b.x, dy = a.y - b.y;
+          var dist = Math.sqrt(dx*dx + dy*dy);
+          if (dist < R * 2) {
+            // Midpoint
+            var mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+            triggerExplosion(mx, my);
+            // Remove both orbs (j first since j > i)
+            orbs.splice(j, 1);
+            orbs.splice(i, 1);
+            i--; // adjust index
+            break;
+          }
+        }
+      }
+
+      // ====== SPAWN PARTICLES PER ORB ======
+      for (var oi = 0; oi < orbs.length; oi++) {
+        var o = orbs[oi];
+        var speed = Math.sqrt(o.vx*o.vx + o.vy*o.vy);
+
+        if (cfg.fire) {
+          var rate = Math.max(3, 8 + speed * 2);
+          if (o.fire.length < cfg.maxParticles) spawnFire(o, Math.min(rate, cfg.maxParticles - o.fire.length));
+        }
+        if (cfg.sparks && cfg.sparkRate > 0 && Math.random() < cfg.sparkRate / 100 + speed * 0.02)
+          spawnSparks(o, 1 + Math.floor(speed * 0.2));
+
+        var smokeActive = (speed > 1.5 && cfg.smokeMove) || (speed <= 1.5 && cfg.smokeIdle);
+        if (smokeActive) {
+          o.smokeAccum += _dt;
+          var puffCycle = 30 + cfg.smokePuff * 40;
+          var puffPhase = (o.smokeAccum % puffCycle) / puffCycle;
+          var puffRate = cfg.smokePuff > 0.05
+            ? Math.max(0, Math.sin(puffPhase * Math.PI * 2) * 0.5 + 0.5)
+            : 1;
+          if (Math.random() < 0.12 * puffRate + 0.03) {
+            spawnSmoke(o, puffRate > 0.7 ? 2 : 1);
+          }
+        }
+      }
+
+      // ====== UPDATE FX ======
+      // Screen shake decay
+      if (screenShake.intensity > 0.1) {
+        screenShake.x = (Math.random() - 0.5) * screenShake.intensity;
+        screenShake.y = (Math.random() - 0.5) * screenShake.intensity;
+        screenShake.intensity *= Math.pow(screenShake.decay, _dt);
+      } else {
+        screenShake.x = 0; screenShake.y = 0; screenShake.intensity = 0;
+      }
+
+      // Screen flash decay
+      if (screenFlash.alpha > 0.005) {
+        screenFlash.alpha *= Math.pow(screenFlash.decay, _dt);
+      } else {
+        screenFlash.alpha = 0;
+      }
+
+      // Update FX fireballs
+      for (var i = fxFireballs.length - 1; i >= 0; i--) {
+        var fb = fxFireballs[i];
+        fb.life += dtSec;
+        if (fb.life >= fb.maxLife) { fxFireballs.splice(i, 1); continue; }
+        var t = fb.life / fb.maxLife;
+        fb.radius = fb.maxRadius * easeOutExpo(t);
+      }
+
+      // Update FX shockwaves
+      for (var i = fxShockwaves.length - 1; i >= 0; i--) {
+        var sw = fxShockwaves[i];
+        sw.life += dtSec;
+        if (sw.life >= sw.maxLife) { fxShockwaves.splice(i, 1); continue; }
+        var t = sw.life / sw.maxLife;
+        sw.radius = sw.maxRadius * easeOutExpo(t);
+      }
+
+      // Update FX particles
+      for (var i = fxParticles.length - 1; i >= 0; i--) {
+        var p = fxParticles[i];
+        p.life -= dtSec;
+        if (p.life <= 0) { fxParticles.splice(i, 1); continue; }
+
+        if (p.type === 'spark') {
+          p.prevX = p.x; p.prevY = p.y;
+          p.x += p.vx * _dt; p.y += p.vy * _dt;
+          p.vy += 0.08 * _dt; // gravity
+          p.vx *= Math.pow(0.98, _dt);
+        } else if (p.type === 'fire') {
+          p.x += p.vx * _dt; p.y += p.vy * _dt;
+          p.vx *= Math.pow(0.96, _dt); p.vy *= Math.pow(0.96, _dt);
+          p.size *= Math.pow(0.99, _dt);
+        } else if (p.type === 'debris') {
+          p.x += p.vx * _dt; p.y += p.vy * _dt;
+          p.vy += 0.12 * _dt; // gravity
+          p.rotation += p.rotSpeed * dtSec;
+          p.vx *= Math.pow(0.99, _dt);
+        } else if (p.type === 'ember') {
+          p.x += p.vx * _dt; p.y += p.vy * _dt;
+          p.vx += (Math.random()-0.5) * 0.2 * _dt;
+          p.vy -= 0.02 * _dt; // rises
+        } else if (p.type === 'smoke') {
+          p.x += p.vx * _dt; p.y += p.vy * _dt;
+          p.vy -= 0.01 * _dt;
+          p.vx += (Math.random()-0.5) * 0.03 * _dt;
+          p.size += p.growRate * _dt;
         }
       }
 
       // ====== RENDER ======
+      X.save();
+      X.translate(screenShake.x, screenShake.y);
+
+      // Fade trail
       X.globalCompositeOperation = 'source-over';
       X.fillStyle = 'rgba(0,0,0,' + cfg.fadeAlpha + ')';
-      X.fillRect(0, 0, C.width, C.height);
+      X.fillRect(-10, -10, C.width + 20, C.height + 20);
 
+      // --- Per-orb: Fire ---
       X.globalCompositeOperation = 'lighter';
+      for (var oi = 0; oi < orbs.length; oi++) {
+        var o = orbs[oi];
+        for (var i = o.fire.length - 1; i >= 0; i--) {
+          var p = o.fire[i];
+          p.x += p.vx * _dt;
+          p.y += p.vy * _dt;
+          p.vy -= cfg.buoyancy * _dt;
+          p.vx += (Math.random() - 0.5) * cfg.turbulence * _dt;
+          p.vy += (Math.random() - 0.5) * cfg.turbulence * 0.3 * _dt;
 
-      // --- Fire ---
-      for (var i = fire.length - 1; i >= 0; i--) {
-        var p = fire[i];
-        p.x += p.vx * _dt;
-        p.y += p.vy * _dt;
-        p.vy -= cfg.buoyancy * _dt;
-        p.vx += (Math.random() - 0.5) * cfg.turbulence * _dt;
-        p.vy += (Math.random() - 0.5) * cfg.turbulence * 0.3 * _dt;
+          if (cfg.taper !== 0 && p.fax !== undefined) {
+            var relX = p.x - o.x, relY = p.y - o.y;
+            var perpDist = relX * (-p.fay) + relY * p.fax;
+            p.vx -= perpDist * cfg.taper * (-p.fay) * _dt;
+            p.vy -= perpDist * cfg.taper * p.fax * _dt;
+          }
 
-        // Taper force: pull toward flame axis (computed in real-time)
-        if (cfg.taper !== 0 && p.fax !== undefined) {
-          // Perpendicular distance from flame axis passing through orb center
-          var relX = p.x - ox, relY = p.y - oy;
-          // Cross product gives signed perpendicular distance
-          var perpDist = relX * (-p.fay) + relY * p.fax;
-          // Force direction: perpendicular to flame axis, toward it
-          p.vx -= perpDist * cfg.taper * (-p.fay) * _dt;
-          p.vy -= perpDist * cfg.taper * p.fax * _dt;
+          p.life += _dt;
+          if (p.life >= p.maxLife) { o.fire.splice(i, 1); continue; }
+
+          var t = p.life / p.maxLife;
+          var inv = 1 - t;
+          var sz;
+          if (cfg.taper > 0.01) {
+            var sp = t < 0.3 ? (0.5 + t / 0.3 * 0.5) : (1.0 - (t - 0.3) / 0.7 * 0.7);
+            sz = p.size * sp;
+          } else {
+            sz = p.size * (0.3 + inv * 0.7);
+          }
+          if (sz < 0.5) { o.fire.splice(i, 1); continue; }
+
+          var r = Math.min(255, 260 - t * 180);
+          var g = Math.min(255, 180 * inv * inv);
+          var b2 = Math.min(255, 80 * inv * inv * inv);
+          var alpha = inv * inv * 0.5;
+
+          var grad = X.createRadialGradient(p.x, p.y, 0, p.x, p.y, sz);
+          grad.addColorStop(0, 'rgba(' + ~~r + ',' + ~~g + ',' + ~~b2 + ',' + alpha.toFixed(3) + ')');
+          grad.addColorStop(0.4, 'rgba(' + ~~(r*0.8) + ',' + ~~(g*0.6) + ',0,' + (alpha*0.6).toFixed(3) + ')');
+          grad.addColorStop(1, 'rgba(' + ~~(r*0.4) + ',0,0,0)');
+          X.fillStyle = grad;
+          X.beginPath(); X.arc(p.x, p.y, sz, 0, Math.PI * 2); X.fill();
         }
-
-        p.life += _dt;
-        if (p.life >= p.maxLife) { fire.splice(i, 1); continue; }
-
-        var t = p.life / p.maxLife;
-        var inv = 1 - t;
-
-        // Size profile: if taper active, grow then shrink; otherwise just shrink
-        var sz;
-        if (cfg.taper > 0.01) {
-          var sp = t < 0.3 ? (0.5 + t / 0.3 * 0.5) : (1.0 - (t - 0.3) / 0.7 * 0.7);
-          sz = p.size * sp;
-        } else {
-          sz = p.size * (0.3 + inv * 0.7);
-        }
-        if (sz < 0.5) { fire.splice(i, 1); continue; }
-
-        var r = Math.min(255, 260 - t * 180);
-        var g = Math.min(255, 180 * inv * inv);
-        var b2 = Math.min(255, 80 * inv * inv * inv);
-        var alpha = inv * inv * 0.5;
-
-        var grad = X.createRadialGradient(p.x, p.y, 0, p.x, p.y, sz);
-        grad.addColorStop(0, 'rgba(' + ~~r + ',' + ~~g + ',' + ~~b2 + ',' + alpha.toFixed(3) + ')');
-        grad.addColorStop(0.4, 'rgba(' + ~~(r*0.8) + ',' + ~~(g*0.6) + ',0,' + (alpha*0.6).toFixed(3) + ')');
-        grad.addColorStop(1, 'rgba(' + ~~(r*0.4) + ',0,0,0)');
-        X.fillStyle = grad;
-        X.beginPath(); X.arc(p.x, p.y, sz, 0, Math.PI * 2); X.fill();
       }
 
-      // --- Sparks ---
-      for (var i = sparks.length - 1; i >= 0; i--) {
-        var s = sparks[i];
-        s.x += s.vx * _dt; s.y += s.vy * _dt;
-        s.vy -= 0.05 * _dt; s.vx *= 0.98; s.life -= _dt;
-        if (s.life <= 0) { sparks.splice(i, 1); continue; }
-        var a = Math.min(1, s.life / 10);
-        X.fillStyle = 'rgba(255,220,100,' + a.toFixed(2) + ')';
-        X.fillRect(s.x - s.size/2, s.y - s.size/2, s.size, s.size);
+      // --- Per-orb: Sparks ---
+      for (var oi = 0; oi < orbs.length; oi++) {
+        var o = orbs[oi];
+        for (var i = o.sparks.length - 1; i >= 0; i--) {
+          var s = o.sparks[i];
+          s.x += s.vx * _dt; s.y += s.vy * _dt;
+          s.vy -= 0.05 * _dt; s.vx *= 0.98; s.life -= _dt;
+          if (s.life <= 0) { o.sparks.splice(i, 1); continue; }
+          var a = Math.min(1, s.life / 10);
+          X.fillStyle = 'rgba(255,220,100,' + a.toFixed(2) + ')';
+          X.fillRect(s.x - s.size/2, s.y - s.size/2, s.size, s.size);
+        }
       }
 
-      // --- Smoke (wispy, rises from flame tip) ---
+      // --- Per-orb: Smoke ---
       X.globalCompositeOperation = 'source-over';
-      for (var i = smoke.length - 1; i >= 0; i--) {
-        var m = smoke[i];
-        m.x += m.vx * _dt;
-        m.y += m.vy * _dt;
-        m.vy -= 0.01 * _dt;  // slight upward acceleration (hot air)
-        m.vx += (Math.random()-0.5) * 0.04 * _dt;  // gentle turbulence
-        m.vx *= 0.995;  // slow horizontal drift decay
-        // Grow as it rises — wispy expanding smoke
-        m.size += (0.2 + m.size * 0.008) * _dt;
-        m.life -= 0.01 * _dt;
-        if (m.life <= 0) { smoke.splice(i, 1); continue; }
+      for (var oi = 0; oi < orbs.length; oi++) {
+        var o = orbs[oi];
+        for (var i = o.smoke.length - 1; i >= 0; i--) {
+          var m = o.smoke[i];
+          m.x += m.vx * _dt;
+          m.y += m.vy * _dt;
+          m.vy -= 0.01 * _dt;
+          m.vx += (Math.random()-0.5) * 0.04 * _dt;
+          m.vx *= 0.995;
+          m.size += (0.2 + m.size * 0.008) * _dt;
+          m.life -= 0.01 * _dt;
+          if (m.life <= 0) { o.smoke.splice(i, 1); continue; }
 
-        // Color: starts dark (near fire), fades to lighter gray, then transparent
-        var t = 1 - m.life; // 0=new, 1=dead
-        var gray = 30 + t * 50; // dark → medium gray
-        var alpha = m.alpha * m.life * (t < 0.1 ? t / 0.1 : 1); // fade in briefly, then fade out
-        if (alpha < 0.005) { smoke.splice(i, 1); continue; }
+          var t = 1 - m.life;
+          var gray = 30 + t * 50;
+          var alpha = m.alpha * m.life * (t < 0.1 ? t / 0.1 : 1);
+          if (alpha < 0.005) { o.smoke.splice(i, 1); continue; }
 
-        var grad = X.createRadialGradient(m.x, m.y, 0, m.x, m.y, m.size);
-        grad.addColorStop(0, 'rgba(' + ~~gray + ',' + ~~gray + ',' + ~~(gray+3) + ',' + alpha.toFixed(3) + ')');
-        grad.addColorStop(0.6, 'rgba(' + ~~gray + ',' + ~~gray + ',' + ~~(gray+3) + ',' + (alpha*0.4).toFixed(3) + ')');
-        grad.addColorStop(1, 'rgba(' + ~~gray + ',' + ~~gray + ',' + ~~(gray+3) + ',0)');
-        X.fillStyle = grad;
-        X.beginPath(); X.arc(m.x, m.y, m.size, 0, Math.PI * 2); X.fill();
+          var grad = X.createRadialGradient(m.x, m.y, 0, m.x, m.y, m.size);
+          grad.addColorStop(0, 'rgba(' + ~~gray + ',' + ~~gray + ',' + ~~(gray+3) + ',' + alpha.toFixed(3) + ')');
+          grad.addColorStop(0.6, 'rgba(' + ~~gray + ',' + ~~gray + ',' + ~~(gray+3) + ',' + (alpha*0.4).toFixed(3) + ')');
+          grad.addColorStop(1, 'rgba(' + ~~gray + ',' + ~~gray + ',' + ~~(gray+3) + ',0)');
+          X.fillStyle = grad;
+          X.beginPath(); X.arc(m.x, m.y, m.size, 0, Math.PI * 2); X.fill();
+        }
       }
 
-      // --- Glow envelope ---
+      // --- Per-orb: Glow + Orb ---
+      for (var oi = 0; oi < orbs.length; oi++) {
+        var o = orbs[oi];
+
+        // Glow envelope
+        X.globalCompositeOperation = 'lighter';
+        var gi = cfg.glowIntensity / 15;
+        var glowR = R * 2.5;
+        var ag = X.createRadialGradient(o.x, o.y, R * 0.3, o.x, o.y, glowR);
+        ag.addColorStop(0, 'rgba(255,120,30,' + (0.25 * gi).toFixed(3) + ')');
+        ag.addColorStop(0.3, 'rgba(255,80,10,' + (0.12 * gi).toFixed(3) + ')');
+        ag.addColorStop(0.6, 'rgba(200,40,0,' + (0.05 * gi).toFixed(3) + ')');
+        ag.addColorStop(1, 'rgba(100,10,0,0)');
+        X.fillStyle = ag;
+        X.beginPath(); X.arc(o.x, o.y, glowR, 0, Math.PI * 2); X.fill();
+
+        // Orb
+        X.globalCompositeOperation = 'source-over';
+        var oa = cfg.orbOpacity / 100;
+        X.beginPath(); X.arc(o.x, o.y, R, 0, Math.PI * 2);
+        var og = X.createRadialGradient(o.x - R*0.3, o.y - R*0.3, 0, o.x, o.y, R);
+        og.addColorStop(0, 'rgba(70,35,30,' + (oa*0.95).toFixed(2) + ')');
+        og.addColorStop(0.7, 'rgba(40,15,10,' + oa.toFixed(2) + ')');
+        og.addColorStop(1, 'rgba(20,8,5,' + (oa*0.75).toFixed(2) + ')');
+        X.fillStyle = og; X.fill();
+
+        // Rim
+        X.beginPath(); X.arc(o.x, o.y, R, 0, Math.PI * 2);
+        var rg = X.createRadialGradient(o.x, o.y, R*0.75, o.x, o.y, R+4);
+        rg.addColorStop(0, 'rgba(255,100,20,0)');
+        rg.addColorStop(0.7, 'rgba(255,120,40,0.5)');
+        rg.addColorStop(1, 'rgba(255,60,10,0)');
+        X.fillStyle = rg; X.fill();
+      }
+
+      // ====== RENDER FX (global) ======
+
+      // --- FX Fireballs ---
       X.globalCompositeOperation = 'lighter';
-      var gi = cfg.glowIntensity / 15;
-      var glowR = R * 2.5;
-      var ag = X.createRadialGradient(ox, oy, R * 0.3, ox, oy, glowR);
-      ag.addColorStop(0, 'rgba(255,120,30,' + (0.25 * gi).toFixed(3) + ')');
-      ag.addColorStop(0.3, 'rgba(255,80,10,' + (0.12 * gi).toFixed(3) + ')');
-      ag.addColorStop(0.6, 'rgba(200,40,0,' + (0.05 * gi).toFixed(3) + ')');
-      ag.addColorStop(1, 'rgba(100,10,0,0)');
-      X.fillStyle = ag;
-      X.beginPath(); X.arc(ox, oy, glowR, 0, Math.PI * 2); X.fill();
+      for (var i = 0; i < fxFireballs.length; i++) {
+        var fb = fxFireballs[i];
+        if (fb.life < fb.delay) continue;
+        var t = fb.life / fb.maxLife;
+        var alpha = (1 - t) * (1 - t);
+        if (fb.radius < 1) continue;
+        var grad = X.createRadialGradient(fb.x, fb.y, 0, fb.x, fb.y, fb.radius);
+        grad.addColorStop(0, 'rgba(255,255,240,' + (alpha * 0.9).toFixed(3) + ')');
+        grad.addColorStop(0.2, 'rgba(255,220,80,' + (alpha * 0.7).toFixed(3) + ')');
+        grad.addColorStop(0.5, 'rgba(255,120,20,' + (alpha * 0.4).toFixed(3) + ')');
+        grad.addColorStop(0.8, 'rgba(180,40,0,' + (alpha * 0.15).toFixed(3) + ')');
+        grad.addColorStop(1, 'rgba(60,10,0,0)');
+        X.fillStyle = grad;
+        X.beginPath(); X.arc(fb.x, fb.y, fb.radius, 0, Math.PI * 2); X.fill();
+      }
 
-      // --- Orb ---
-      X.globalCompositeOperation = 'source-over';
-      var oa = cfg.orbOpacity / 100;
-      X.beginPath(); X.arc(ox, oy, R, 0, Math.PI * 2);
-      var og = X.createRadialGradient(ox - R*0.3, oy - R*0.3, 0, ox, oy, R);
-      og.addColorStop(0, 'rgba(70,35,30,' + (oa*0.95).toFixed(2) + ')');
-      og.addColorStop(0.7, 'rgba(40,15,10,' + oa.toFixed(2) + ')');
-      og.addColorStop(1, 'rgba(20,8,5,' + (oa*0.75).toFixed(2) + ')');
-      X.fillStyle = og; X.fill();
-      // Rim
-      X.beginPath(); X.arc(ox, oy, R, 0, Math.PI * 2);
-      var rg = X.createRadialGradient(ox, oy, R*0.75, ox, oy, R+4);
-      rg.addColorStop(0, 'rgba(255,100,20,0)');
-      rg.addColorStop(0.7, 'rgba(255,120,40,0.5)');
-      rg.addColorStop(1, 'rgba(255,60,10,0)');
-      X.fillStyle = rg; X.fill();
+      // --- FX Shockwaves ---
+      X.globalCompositeOperation = 'lighter';
+      for (var i = 0; i < fxShockwaves.length; i++) {
+        var sw = fxShockwaves[i];
+        var t = sw.life / sw.maxLife;
+        var alpha = (1 - t) * 0.8;
+        if (sw.radius < 1) continue;
+
+        // Outer glow ring
+        X.strokeStyle = 'rgba(255,200,100,' + (alpha * 0.3).toFixed(3) + ')';
+        X.lineWidth = sw.lineWidth * 3;
+        X.beginPath(); X.arc(sw.x, sw.y, sw.radius, 0, Math.PI * 2); X.stroke();
+
+        // Main ring
+        X.strokeStyle = 'rgba(255,180,80,' + (alpha * 0.6).toFixed(3) + ')';
+        X.lineWidth = sw.lineWidth;
+        X.beginPath(); X.arc(sw.x, sw.y, sw.radius, 0, Math.PI * 2); X.stroke();
+
+        // Bright edge
+        X.strokeStyle = 'rgba(255,255,200,' + (alpha * 0.8).toFixed(3) + ')';
+        X.lineWidth = Math.max(1, sw.lineWidth * 0.3);
+        X.beginPath(); X.arc(sw.x, sw.y, sw.radius + sw.lineWidth * 0.5, 0, Math.PI * 2); X.stroke();
+      }
+
+      // --- FX Particles ---
+      for (var i = 0; i < fxParticles.length; i++) {
+        var p = fxParticles[i];
+        var lifeRatio = p.life / p.maxLife;
+
+        if (p.type === 'spark') {
+          X.globalCompositeOperation = 'lighter';
+          var a = lifeRatio;
+          // Trail line
+          X.strokeStyle = 'rgba(' + ~~p.r + ',' + ~~p.g + ',' + ~~p.b + ',' + (a * 0.6).toFixed(3) + ')';
+          X.lineWidth = p.size * 0.5;
+          X.beginPath(); X.moveTo(p.prevX, p.prevY); X.lineTo(p.x, p.y); X.stroke();
+          // Head dot
+          X.fillStyle = 'rgba(255,255,220,' + a.toFixed(3) + ')';
+          X.beginPath(); X.arc(p.x, p.y, p.size, 0, Math.PI * 2); X.fill();
+
+        } else if (p.type === 'fire') {
+          X.globalCompositeOperation = 'lighter';
+          var a = lifeRatio * lifeRatio;
+          X.fillStyle = 'rgba(' + ~~p.r + ',' + ~~p.g + ',' + ~~p.b + ',' + (a * 0.5).toFixed(3) + ')';
+          X.beginPath(); X.arc(p.x, p.y, p.size * lifeRatio, 0, Math.PI * 2); X.fill();
+
+        } else if (p.type === 'debris') {
+          X.globalCompositeOperation = 'source-over';
+          var a = Math.min(1, lifeRatio * 2);
+          X.save();
+          X.translate(p.x, p.y);
+          X.rotate(p.rotation);
+          var gray = 20 + Math.random() * 30;
+          X.fillStyle = 'rgba(' + ~~gray + ',' + ~~(gray*0.8) + ',' + ~~(gray*0.6) + ',' + a.toFixed(3) + ')';
+          X.fillRect(-p.size, -p.size * 0.5, p.size * 2, p.size);
+          X.restore();
+
+        } else if (p.type === 'ember') {
+          X.globalCompositeOperation = 'lighter';
+          var a = lifeRatio;
+          X.fillStyle = 'rgba(' + ~~p.r + ',' + ~~p.g + ',' + ~~p.b + ',' + (a * 0.7).toFixed(3) + ')';
+          X.beginPath(); X.arc(p.x, p.y, p.size * a, 0, Math.PI * 2); X.fill();
+
+        } else if (p.type === 'smoke') {
+          X.globalCompositeOperation = 'source-over';
+          // Fade in first 20% then out
+          var fadeIn = Math.min(1, (1 - lifeRatio) / 0.2);
+          var fadeOut = lifeRatio;
+          var a = fadeIn * fadeOut * 0.25;
+          var gray = 40 + (1 - lifeRatio) * 40;
+          if (a > 0.005 && p.size > 0.5) {
+            var grad = X.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.size);
+            grad.addColorStop(0, 'rgba(' + ~~gray + ',' + ~~gray + ',' + ~~(gray+5) + ',' + a.toFixed(3) + ')');
+            grad.addColorStop(0.5, 'rgba(' + ~~gray + ',' + ~~gray + ',' + ~~(gray+5) + ',' + (a*0.5).toFixed(3) + ')');
+            grad.addColorStop(1, 'rgba(' + ~~gray + ',' + ~~gray + ',' + ~~(gray+5) + ',0)');
+            X.fillStyle = grad;
+            X.beginPath(); X.arc(p.x, p.y, p.size, 0, Math.PI * 2); X.fill();
+          }
+        }
+      }
+
+      X.restore(); // end screen shake translate
+
+      // --- Screen Flash overlay ---
+      if (screenFlash.alpha > 0.005) {
+        X.globalCompositeOperation = 'source-over';
+        X.fillStyle = 'rgba(255,255,240,' + screenFlash.alpha.toFixed(3) + ')';
+        X.fillRect(0, 0, C.width, C.height);
+      }
 
       // Debug
+      var totalFire = 0, totalSparks = 0, totalSmoke = 0;
+      for (var oi = 0; oi < orbs.length; oi++) {
+        totalFire += orbs[oi].fire.length;
+        totalSparks += orbs[oi].sparks.length;
+        totalSmoke += orbs[oi].smoke.length;
+      }
       document.getElementById('dbg').textContent =
-        _fps + ' fps | spd=' + speed.toFixed(1) +
-        ' | f=' + fire.length + ' sp=' + sparks.length + ' sm=' + smoke.length;
+        _fps + ' fps | orbs=' + orbs.length +
+        ' | f=' + totalFire + ' sp=' + totalSparks + ' sm=' + totalSmoke +
+        ' | fx=' + fxParticles.length + ' fb=' + fxFireballs.length + ' sw=' + fxShockwaves.length;
 
       requestAnimationFrame(loop);
     }
