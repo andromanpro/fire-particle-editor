@@ -322,14 +322,7 @@
       };
     });
 
-    function applyQuality() {
-      var scale = perf.quality / 100;
-      canvas.width = Math.floor(innerWidth * scale);
-      canvas.height = Math.floor(innerHeight * scale);
-      canvas.style.width = innerWidth + 'px';
-      canvas.style.height = innerHeight + 'px';
-      ctx.setTransform(scale, 0, 0, scale, 0, 0);
-    }
+    // (applyQuality removed — canvas.width reset kills context state)
 
     // Reset
     document.getElementById('btn-reset').onclick = function() {
@@ -948,7 +941,7 @@
           }
 
           p.life += fdt;
-          if (p.life >= p.maxLife) { poolKill(o.fire, i, p); if (!perf.pooling) i--; continue; }
+          if (p.life >= p.maxLife) { poolKill(o.fire, i, p); continue; }
 
           var t = p.life / p.maxLife;
           var inv = 1 - t;
@@ -959,7 +952,7 @@
           } else {
             sz = p.size * (0.3 + inv * 0.7);
           }
-          if (sz < 0.5) { poolKill(o.fire, i, p); if (!perf.pooling) i--; continue; }
+          if (sz < 0.5) { poolKill(o.fire, i, p); continue; }
 
           var r = Math.min(255, 260 - t * 180);
           var g = Math.min(255, 180 * inv * inv);
@@ -967,14 +960,15 @@
           var alpha = inv * inv * 0.5;
 
           // Gradient cutoff: small particles drawn as simple circles (perf)
-          ctx.globalAlpha = alpha;
           if (perf.gradCutoff > 0 && sz < perf.gradCutoff) {
+            ctx.globalAlpha = alpha;
             ctx.fillStyle = 'rgb(' + ~~r + ',' + ~~g + ',' + ~~b2 + ')';
             ctx.beginPath(); ctx.arc(p.x, p.y, sz, 0, Math.PI * 2); ctx.fill();
+            ctx.globalAlpha = 1;
           } else {
             var grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, sz);
-            grad.addColorStop(0, 'rgba(' + ~~r + ',' + ~~g + ',' + ~~b2 + ',1)');
-            grad.addColorStop(0.4, 'rgba(' + ~~(r*0.8) + ',' + ~~(g*0.6) + ',0,0.6)');
+            grad.addColorStop(0, 'rgba(' + ~~r + ',' + ~~g + ',' + ~~b2 + ',' + alpha.toFixed(3) + ')');
+            grad.addColorStop(0.4, 'rgba(' + ~~(r*0.8) + ',' + ~~(g*0.6) + ',0,' + (alpha*0.6).toFixed(3) + ')');
             grad.addColorStop(1, 'rgba(' + ~~(r*0.4) + ',0,0,0)');
             ctx.fillStyle = grad;
             ctx.beginPath(); ctx.arc(p.x, p.y, sz, 0, Math.PI * 2); ctx.fill();
@@ -990,7 +984,7 @@
           if (!s.active) continue;
           s.x += s.vx * fdt; s.y += s.vy * fdt;
           s.vy -= 0.05 * fdt; s.vx *= 0.98; s.life -= fdt;
-          if (s.life <= 0) { poolKill(o.sparks, i, s); if (!perf.pooling) i--; continue; }
+          if (s.life <= 0) { poolKill(o.sparks, i, s); continue; }
           var a = Math.min(1, s.life / 10);
           ctx.fillStyle = 'rgba(255,220,100,' + a.toFixed(2) + ')';
           ctx.fillRect(s.x - s.size/2, s.y - s.size/2, s.size, s.size);
@@ -1011,12 +1005,12 @@
           m.vx *= 0.995;
           m.size += (0.2 + m.size * 0.008) * fdt;
           m.life -= 0.01 * fdt;
-          if (m.life <= 0) { poolKill(o.smoke, i, m); if (!perf.pooling) i--; continue; }
+          if (m.life <= 0) { poolKill(o.smoke, i, m); continue; }
 
           var t = 1 - m.life;
           var gray = 30 + t * 50;
           var alpha = m.alpha * m.life * (t < 0.1 ? t / 0.1 : 1);
-          if (alpha < 0.005) { poolKill(o.smoke, i, m); if (!perf.pooling) i--; continue; }
+          if (alpha < 0.005) { poolKill(o.smoke, i, m); continue; }
 
           var grad = ctx.createRadialGradient(m.x, m.y, 0, m.x, m.y, m.size);
           grad.addColorStop(0, 'rgba(' + ~~gray + ',' + ~~gray + ',' + ~~(gray+3) + ',' + alpha.toFixed(3) + ')');
