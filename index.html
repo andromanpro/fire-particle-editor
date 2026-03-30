@@ -32,7 +32,8 @@
     <div style="font-weight:700;margin-bottom:6px;">Fire Controls</div>
     <!-- MULTI-ORB BUTTONS -->
     <div style="margin-bottom:6px;">
-      <button id="btn-add-orb">+ Add Orb</button>
+      <button id="btn-add-orb">+ Add</button>
+      <button id="btn-remove-orb">- Remove</button>
       <button id="btn-clear-all">Clear All</button>
     </div>
     <!-- MAIN CONTROLS -->
@@ -101,8 +102,7 @@
           <span id="perf-fps" style="color:#0f0;">60</span> <span style="color:#666;font-size:11px;">FPS</span>
           &nbsp; <span id="perf-particles" style="color:#8cf;font-size:11px;">0</span> <span style="color:#666;font-size:11px;">particles</span>
         </div>
-        <!-- Quality % removed: canvas resize breaks context state and mouse coords -->
-        <!--<div class="row"><label>Quality %</label><input type="range" id="c-quality" min="25" max="100" value="100"><span id="v-quality">100</span></div>-->
+        <label><input type="checkbox" id="c-autoQuality" checked> Auto-adapt (target 45 FPS)</label>
         <div class="row"><label>Max particles</label><input type="range" id="c-maxTotal" min="200" max="10000" value="5000" step="100"><span id="v-maxTotal">5000</span></div>
         <div class="row"><label>Gradient cutoff</label><input type="range" id="c-gradCut" min="0" max="15" value="0"><span id="v-gradCut">0</span></div>
         <div class="row"><label>Spawn skip</label><input type="range" id="c-spawnSkip" min="1" max="4" value="1"><span id="v-spawnSkip">1</span></div>
@@ -162,7 +162,8 @@
       maxTotal: 5000,     // global particle cap
       gradCutoff: 0,      // particles < this px = no gradient
       spawnSkip: 1,       // spawn every N frames
-      pooling: true       // object pooling vs splice
+      pooling: true,       // object pooling vs splice
+      autoQuality: true   // auto-reduce particles when FPS drops
     };
 
     var collisionMode = 'bounce-explode';
@@ -304,6 +305,7 @@
       el.oninput = el.onchange = function() {
         if (b[2] === null) {
           perf[b[1]] = this.checked;
+          if (b[1] === 'autoQuality') { perf.autoQuality = this.checked; return; }
           // When turning pooling OFF, clean dead particles from all pools
           if (b[1] === 'pooling' && !this.checked) {
             for (var pi = 0; pi < orbs.length; pi++) {
@@ -430,6 +432,11 @@
       var nx = 100 + Math.random() * (canvas.width - 200);
       var ny = 100 + Math.random() * (canvas.height - 200);
       orbs.push(createOrb(nx, ny));
+    };
+
+    // Remove last orb
+    document.getElementById('btn-remove-orb').onclick = function() {
+      if (orbs.length > 1) orbs.pop();
     };
 
     // Clear All button
@@ -919,7 +926,9 @@
       // ====== RENDER ======
       // Fade trail
       ctx.globalCompositeOperation = 'source-over';
-      ctx.fillStyle = 'rgba(0,0,0,' + cfg.fadeAlpha + ')';
+      // Compensate fade for frame rate: at low FPS, fade harder to prevent ghosting
+      var fadeCorrected = Math.min(1, cfg.fadeAlpha * _dt);
+      ctx.fillStyle = 'rgba(0,0,0,' + fadeCorrected.toFixed(3) + ')';
       ctx.fillRect(-10, -10, canvas.width + 20, canvas.height + 20);
 
       // --- Per-orb: Fire ---
@@ -1185,6 +1194,19 @@
       var ppart = document.getElementById('perf-particles');
       if (pfps) { pfps.textContent = _fps; pfps.style.color = _fps >= 50 ? '#0f0' : _fps >= 30 ? '#ff0' : '#f00'; }
       if (ppart) ppart.textContent = allP;
+
+      // Auto-adapt: reduce effective cap when FPS drops below 45
+      if (perf.autoQuality) {
+        if (_fps < 35 && _fps > 0) {
+          perf.maxTotal = Math.max(500, perf.maxTotal - 200);
+          document.getElementById('c-maxTotal').value = perf.maxTotal;
+          document.getElementById('v-maxTotal').textContent = perf.maxTotal;
+        } else if (_fps > 55 && perf.maxTotal < 5000) {
+          perf.maxTotal = Math.min(5000, perf.maxTotal + 50);
+          document.getElementById('c-maxTotal').value = perf.maxTotal;
+          document.getElementById('v-maxTotal').textContent = perf.maxTotal;
+        }
+      }
 
       } catch(err) { console.error('loop error:', err.message); }
       requestAnimationFrame(loop);
