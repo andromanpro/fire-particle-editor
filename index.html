@@ -298,14 +298,14 @@
       ['c-maxTotal','maxTotal',1,0,'v-maxTotal'],
       ['c-gradCut','gradCutoff',1,0,'v-gradCut'],
       ['c-spawnSkip','spawnSkip',1,0,'v-spawnSkip'],
-      ['c-pooling','pooling',null,null,'checkbox']
+      ['c-pooling','pooling',null,null,'checkbox'],
+      ['c-autoQuality','autoQuality',null,null,'checkbox']
     ];
     perfBindings.forEach(function(b) {
       var el = document.getElementById(b[0]); if (!el) return;
       el.oninput = el.onchange = function() {
         if (b[2] === null) {
           perf[b[1]] = this.checked;
-          if (b[1] === 'autoQuality') { perf.autoQuality = this.checked; return; }
           // When turning pooling OFF, clean dead particles from all pools
           if (b[1] === 'pooling' && !this.checked) {
             for (var pi = 0; pi < orbs.length; pi++) {
