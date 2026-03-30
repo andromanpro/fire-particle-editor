@@ -305,6 +305,13 @@
       ['c-pooling','pooling',null,null,'checkbox'],
       ['c-autoQuality','autoQuality',null,null,'checkbox'],
     ];
+    // Sync initial state: browser may restore form values after reload
+    perfBindings.forEach(function(b) {
+      var el = document.getElementById(b[0]); if (!el) return;
+      if (b[2] === null) { perf[b[1]] = el.checked; }
+      else { perf[b[1]] = +el.value * b[2]; }
+    });
+
     perfBindings.forEach(function(b) {
       var el = document.getElementById(b[0]); if (!el) return;
       el.oninput = el.onchange = function() {
