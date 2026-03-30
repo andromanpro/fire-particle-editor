@@ -47,6 +47,7 @@
     <div class="row"><label>Life</label><input type="range" id="c-life" min="10" max="80" value="40"><span id="v-life">40</span></div>
     <div class="row"><label>Fade trail</label><input type="range" id="c-fade" min="1" max="20" value="18"><span id="v-fade">.18</span></div>
     <div class="row"><label>Glow</label><input type="range" id="c-glow" min="0" max="30" value="28"><span id="v-glow">28</span></div>
+    <div class="row"><label>Orb size</label><input type="range" id="c-orbSize" min="15" max="60" value="28"><span id="v-orbSize">28</span></div>
     <div class="row"><label>Orb opacity</label><input type="range" id="c-orbop" min="20" max="100" value="55"><span id="v-orbop">55</span></div>
 
     <!-- ADVANCED (collapsible) -->
@@ -151,7 +152,8 @@
       smokeHeight:2.5,
       smokePuff:0.8,
       fireSpeed:1.0,
-      orbSpeed:1.0
+      orbSpeed:1.0,
+      orbSize:28
     };
 
     var perf = {
@@ -219,6 +221,7 @@
       ['c-life','baseLife',1,1,'v-life'],
       ['c-fade','fadeAlpha',0.01,2,'v-fade'],
       ['c-glow','glowIntensity',1,0,'v-glow'],
+      ['c-orbSize','orbSize',1,0,'v-orbSize'],
       ['c-orbop','orbOpacity',1,0,'v-orbop'],
       ['c-sparkrate','sparkRate',1,0,'v-sparkrate'],
       ['c-turb','turbulence',0.1,1,'v-turb'],
@@ -368,7 +371,7 @@
     };
 
     // ========= MULTI-ORB SYSTEM =========
-    var R = 28;
+    // R is read from cfg.orbSize each frame (var R used in loop)
     var orbs = [];
 
     function createOrb(x, y) {
@@ -735,6 +738,7 @@
 
     function loop(ts) {
       if (_lt > 0) _dt = Math.min((ts - _lt) / 16.667, 3);
+      var R = cfg.orbSize;
       var fdt = _dt * cfg.fireSpeed; // fire/particles delta
       var odt = _dt * cfg.orbSpeed;  // orb physics delta
       _lt = ts;
