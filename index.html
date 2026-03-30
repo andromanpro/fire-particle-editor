@@ -831,12 +831,22 @@
       _spawnFrame++;
       var canSpawn = (_spawnFrame % perf.spawnSkip) === 0;
       var tp = totalParticles();
-      var perOrbCap = Math.floor(perf.maxTotal / Math.max(1, orbs.length));
+      var perOrbCap = Math.min(cfg.maxParticles, Math.floor(perf.maxTotal / Math.max(1, orbs.length)));
 
       for (var oi = 0; oi < orbs.length; oi++) {
         var o = orbs[oi];
         var speed = Math.sqrt(o.vx*o.vx + o.vy*o.vy);
-        var orbTotal = poolCount(o.fire) + poolCount(o.sparks) + poolCount(o.smoke);
+        var fireCount = poolCount(o.fire);
+        var orbTotal = fireCount + poolCount(o.sparks) + poolCount(o.smoke);
+
+        // Kill excess particles when cap lowered dynamically
+        if (fireCount > perOrbCap) {
+          var killCount = fireCount - perOrbCap;
+          for (var ki = o.fire.length - 1; ki >= 0 && killCount > 0; ki--) {
+            if (o.fire[ki].active !== false) { poolKill(o.fire, ki, o.fire[ki]); killCount--; }
+          }
+          orbTotal = perOrbCap;
+        }
 
         if (cfg.fire && canSpawn && orbTotal < perOrbCap) {
           var rate = Math.max(3, 8 + speed * 2);
