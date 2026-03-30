@@ -40,6 +40,7 @@
     <label><input type="checkbox" id="c-smoke-move" checked> Smoke (moving)</label>
     <label><input type="checkbox" id="c-smoke-idle"> Smoke (idle)</label>
     <label><input type="checkbox" id="c-sparks" checked> Sparks</label>
+    <div class="row"><label>Speed</label><input type="range" id="c-animSpeed" min="1" max="20" value="10"><span id="v-animSpeed">1.0</span></div>
     <div class="row"><label>Particles</label><input type="range" id="c-count" min="30" max="400" value="329"><span id="v-count">329</span></div>
     <div class="row"><label>Size</label><input type="range" id="c-size" min="3" max="40" value="13"><span id="v-size">13</span></div>
     <div class="row"><label>Life</label><input type="range" id="c-life" min="10" max="80" value="40"><span id="v-life">40</span></div>
@@ -129,7 +130,8 @@
       spawnArc:360, spawnOffset:0.6, buoyancy:0.13,
       glowIntensity:28, orbOpacity:55, smokeSize:20,
       smokeHeight:2.5,
-      smokePuff:0.8
+      smokePuff:0.8,
+      animSpeed:1.0     // global animation speed (0.1=slow-mo, 1.0=normal, 2.0=fast)
     };
 
     var collisionMode = 'destroy-explode'; // destroy-explode | bounce-explode | bounce | none
@@ -180,6 +182,7 @@
       ['c-smoke-move','smokeMove',null,null,'checkbox'],
       ['c-smoke-idle','smokeIdle',null,null,'checkbox'],
       ['c-sparks','sparks',null,null,'checkbox'],
+      ['c-animSpeed','animSpeed',0.1,1,'v-animSpeed'],
       ['c-count','maxParticles',1,1,'v-count'],
       ['c-size','baseSize',1,1,'v-size'],
       ['c-life','baseLife',1,1,'v-life'],
@@ -616,7 +619,7 @@
     var _dt = 1, _lt = 0, _fps = 60, _fc = 0, _ft = 0;
 
     function loop(ts) {
-      if (_lt > 0) _dt = Math.min((ts - _lt) / 16.667, 3);
+      if (_lt > 0) _dt = Math.min((ts - _lt) / 16.667, 3) * cfg.animSpeed;
       _lt = ts;
       _fc++; if (ts - _ft > 500) { _fps = Math.round(_fc * 1000 / (ts - _ft)); _fc = 0; _ft = ts; }
 
