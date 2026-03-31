@@ -40,6 +40,14 @@
       <span style="font-weight:700;">Fire Controls</span>
       <label style="font-size:11px;color:#8cf;gap:3px;"><input type="checkbox" id="c-webgl2"> WebGL2</label>
     </div>
+    <div class="row"><label>Background</label>
+      <select id="bg-select">
+        <option value="none">None</option>
+        <option value="space">Space</option>
+        <option value="ocean">Ocean</option>
+        <option value="abstract">Abstract</option>
+      </select>
+    </div>
     <!-- MULTI-ORB BUTTONS -->
     <div style="margin-bottom:6px;">
       <button id="btn-add-orb">+ Add</button>
@@ -237,6 +245,52 @@
     // ========= RENDERER TOGGLE =========
     // ?renderer=webgl switches to WebGL2 path; Canvas2D stays as fallback
     var RENDERER = (new URLSearchParams(location.search).get('renderer') || 'canvas2d');
+    var BG_MODE = 'none';
+    var bgMouseX = 0.5, bgMouseY = 0.5; // normalized [0..1] mouse position for parallax
+    var bgTime = 0; // accumulated time in seconds for background animation
+
+    // Background star/plankton positions (generated once, deterministic)
+    var bgStars = [];
+    var bgPlankton = [];
+    var bgAbstractBlobs = [];
+    (function initBgData() {
+      // Seeded pseudo-random (simple LCG)
+      var seed = 12345;
+      function srand() { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; }
+      // Stars for space bg
+      for (var i = 0; i < 180; i++) {
+        bgStars.push({
+          x: srand(), y: srand(),
+          size: 0.5 + srand() * 2.5,
+          brightness: 0.3 + srand() * 0.7,
+          phase: srand() * Math.PI * 2
+        });
+      }
+      // Plankton for ocean bg
+      for (var i = 0; i < 60; i++) {
+        bgPlankton.push({
+          x: srand(), y: srand(),
+          size: 0.5 + srand() * 1.5,
+          speed: 0.005 + srand() * 0.015,
+          drift: (srand() - 0.5) * 0.003,
+          phase: srand() * Math.PI * 2
+        });
+      }
+      // Blobs for abstract bg
+      for (var i = 0; i < 4; i++) {
+        bgAbstractBlobs.push({
+          cx: 0.2 + srand() * 0.6, cy: 0.2 + srand() * 0.6,
+          rx: 0.08 + srand() * 0.04, ry: 0.06 + srand() * 0.04,
+          hueBase: srand() * 360,
+          phaseX: srand() * Math.PI * 2, phaseY: srand() * Math.PI * 2,
+          speedX: 0.1 + srand() * 0.15, speedY: 0.1 + srand() * 0.15
+        });
+      }
+    })();
+
+    // Background dropdown handler
+    document.getElementById('bg-select').onchange = function() { BG_MODE = this.value; };
+
     var wglChk = document.getElementById('c-webgl2');
     wglChk.checked = (RENDERER === 'webgl2');
     wglChk.onchange = function() {
@@ -444,6 +498,7 @@
       initFBOResources();
       initOrbShader();
       initFXShader();
+      initBgShaders();
       return !!(glQuad && glProgTest && glInstBuf && glProgFire && glProgSmoke && glProgIce && glFBOs && glProgOrb && glProgFX);
     }
 
@@ -808,6 +863,351 @@
       if (!glFSQuad) glFSQuad = createFSQuad();
       if (!glProgFade) glProgFade = createProgram(VS_FULLSCREEN, FS_FADE);
       return initFBOs(glW, glH);
+    }
+
+    // ========= BACKGROUND SYSTEM =========
+
+    // --- Canvas2D background drawing ---
+    function drawBgCanvas2D(c, w, h, time) {
+      if (BG_MODE === 'none') return;
+      c.save();
+      c.globalCompositeOperation = 'source-over';
+      if (BG_MODE === 'space') {
+        drawBgSpaceCanvas(c, w, h, time);
+      } else if (BG_MODE === 'ocean') {
+        drawBgOceanCanvas(c, w, h, time);
+      } else if (BG_MODE === 'abstract') {
+        drawBgAbstractCanvas(c, w, h, time);
+      }
+      c.restore();
+    }
+
+    function drawBgSpaceCanvas(c, w, h, time) {
+      // Deep navy/purple gradient base
+      var grad = c.createLinearGradient(0, 0, w * 0.3, h);
+      grad.addColorStop(0, '#0a0a2e');
+      grad.addColorStop(0.5, '#12082e');
+      grad.addColorStop(1, '#080820');
+      c.fillStyle = grad;
+      c.fillRect(0, 0, w, h);
+
+      // Nebula clouds (soft radial gradients with slow movement)
+      var nebulae = [
+        {hue: 'rgba(120,40,160,', cx: 0.3, cy: 0.4, r: 0.25, sx: 0.07, sy: 0.05},
+        {hue: 'rgba(40,60,180,',  cx: 0.7, cy: 0.6, r: 0.3,  sx: 0.05, sy: 0.08},
+        {hue: 'rgba(180,40,120,', cx: 0.5, cy: 0.3, r: 0.2,  sx: 0.06, sy: 0.04}
+      ];
+      for (var ni = 0; ni < nebulae.length; ni++) {
+        var nb = nebulae[ni];
+        var nx = (nb.cx + Math.sin(time * nb.sx + ni * 2.1) * 0.08) * w;
+        var ny = (nb.cy + Math.cos(time * nb.sy + ni * 1.7) * 0.06) * h;
+        var nr = nb.r * Math.min(w, h);
+        var ng = c.createRadialGradient(nx, ny, 0, nx, ny, nr);
+        ng.addColorStop(0, nb.hue + '0.12)');
+        ng.addColorStop(0.6, nb.hue + '0.05)');
+        ng.addColorStop(1, nb.hue + '0)');
+        c.fillStyle = ng;
+        c.fillRect(0, 0, w, h);
+      }
+
+      // Stars with parallax and shimmer
+      var px = (bgMouseX - 0.5) * 15;
+      var py = (bgMouseY - 0.5) * 15;
+      for (var si = 0; si < bgStars.length; si++) {
+        var st = bgStars[si];
+        var sx = st.x * w + px * (0.5 + st.size * 0.3);
+        var sy = st.y * h + py * (0.5 + st.size * 0.3);
+        // Wrap around
+        sx = ((sx % w) + w) % w;
+        sy = ((sy % h) + h) % h;
+        var shimmer = 0.5 + 0.5 * Math.sin(time * 2.5 + st.phase);
+        var alpha = st.brightness * (0.4 + shimmer * 0.6);
+        c.fillStyle = 'rgba(255,255,255,' + alpha.toFixed(3) + ')';
+        c.beginPath();
+        c.arc(sx, sy, st.size, 0, Math.PI * 2);
+        c.fill();
+      }
+    }
+
+    function drawBgOceanCanvas(c, w, h, time) {
+      // Deep blue gradient
+      var grad = c.createLinearGradient(0, 0, 0, h);
+      grad.addColorStop(0, '#0a5060');
+      grad.addColorStop(0.4, '#083858');
+      grad.addColorStop(1, '#041828');
+      c.fillStyle = grad;
+      c.fillRect(0, 0, w, h);
+
+      // Light rays from top
+      c.globalAlpha = 1;
+      for (var ri = 0; ri < 5; ri++) {
+        var rayX = w * (0.15 + ri * 0.18);
+        var sway = Math.sin(time * 0.3 + ri * 1.3) * 40;
+        var rayW = 30 + ri * 10;
+        var rayAlpha = 0.04 + 0.02 * Math.sin(time * 0.5 + ri);
+        c.save();
+        c.translate(rayX + sway, 0);
+        c.rotate((ri - 2) * 0.08 + Math.sin(time * 0.2 + ri) * 0.03);
+        var rg = c.createLinearGradient(0, 0, 0, h * 0.8);
+        rg.addColorStop(0, 'rgba(150,220,255,' + rayAlpha.toFixed(3) + ')');
+        rg.addColorStop(1, 'rgba(150,220,255,0)');
+        c.fillStyle = rg;
+        c.fillRect(-rayW / 2, 0, rayW, h * 0.8);
+        c.restore();
+      }
+
+      // Caustic pattern at bottom
+      c.globalAlpha = 1;
+      var causticY = h * 0.7;
+      for (var ci = 0; ci < 12; ci++) {
+        var cx1 = w * (ci / 12);
+        var cy1 = causticY + Math.sin(time * 1.2 + ci * 0.8) * 20;
+        var cx2 = w * ((ci + 0.5) / 12);
+        var cy2 = causticY + Math.sin(time * 0.9 + ci * 1.1 + 2) * 25 + 30;
+        c.strokeStyle = 'rgba(100,200,255,0.06)';
+        c.lineWidth = 2;
+        c.beginPath();
+        c.moveTo(cx1, cy1);
+        c.quadraticCurveTo(cx2, cy2, w * ((ci + 1) / 12), causticY + Math.sin(time * 1.1 + (ci + 1) * 0.8) * 20);
+        c.stroke();
+      }
+
+      // Floating plankton
+      for (var pi = 0; pi < bgPlankton.length; pi++) {
+        var pk = bgPlankton[pi];
+        var ppx = ((pk.x + pk.drift * time * 60) % 1 + 1) % 1;
+        var ppy = ((pk.y - pk.speed * time * 10) % 1 + 1) % 1;
+        var palpha = 0.3 + 0.3 * Math.sin(time * 1.5 + pk.phase);
+        c.fillStyle = 'rgba(150,220,255,' + palpha.toFixed(3) + ')';
+        c.beginPath();
+        c.arc(ppx * w, ppy * h, pk.size, 0, Math.PI * 2);
+        c.fill();
+      }
+    }
+
+    function drawBgAbstractCanvas(c, w, h, time) {
+      // Dark base
+      c.fillStyle = '#0a0a0a';
+      c.fillRect(0, 0, w, h);
+
+      // Animated color blobs
+      for (var bi = 0; bi < bgAbstractBlobs.length; bi++) {
+        var b = bgAbstractBlobs[bi];
+        var bx = (b.cx + Math.sin(time * b.speedX + b.phaseX) * 0.2) * w;
+        var by = (b.cy + Math.cos(time * b.speedY + b.phaseY) * 0.2) * h;
+        var br = (b.rx + b.ry) * 0.5 * Math.min(w, h) * 1.8;
+
+        // Color cycling: hue shifts with time
+        var hue = (b.hueBase + time * 15) % 360;
+        var rgb = hslToRgb(hue / 360, 0.7, 0.45);
+        var colorStr = rgb[0] + ',' + rgb[1] + ',' + rgb[2];
+
+        var bg = c.createRadialGradient(bx, by, 0, bx, by, br);
+        bg.addColorStop(0, 'rgba(' + colorStr + ',0.18)');
+        bg.addColorStop(0.5, 'rgba(' + colorStr + ',0.08)');
+        bg.addColorStop(1, 'rgba(' + colorStr + ',0)');
+        c.fillStyle = bg;
+        c.fillRect(0, 0, w, h);
+      }
+    }
+
+    // HSL to RGB helper for abstract bg
+    function hslToRgb(h, s, l) {
+      var r, g, b;
+      if (s === 0) { r = g = b = l; } else {
+        var hue2rgb = function(p, q, t) {
+          if (t < 0) t += 1; if (t > 1) t -= 1;
+          if (t < 1/6) return p + (q - p) * 6 * t;
+          if (t < 1/2) return q;
+          if (t < 2/3) return p + (q - p) * (2/3 - t) * 6;
+          return p;
+        };
+        var q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+        var p = 2 * l - q;
+        r = hue2rgb(p, q, h + 1/3);
+        g = hue2rgb(p, q, h);
+        b = hue2rgb(p, q, h - 1/3);
+      }
+      return [Math.round(r * 255), Math.round(g * 255), Math.round(b * 255)];
+    }
+
+    // --- WebGL2 background shaders ---
+    var glProgBgSpace = null;
+    var glProgBgOcean = null;
+    var glProgBgAbstract = null;
+
+    var FS_BG_SPACE = '#version 300 es\n' +
+      'precision highp float;\n' +
+      'in vec2 v_UV;\n' +
+      'uniform float u_Time;\n' +
+      'uniform vec2 u_Mouse;\n' +  // normalized mouse [0..1]
+      'uniform vec2 u_Res;\n' +
+      'out vec4 fragColor;\n' +
+      '\n' +
+      'float hash(vec2 p) {\n' +
+      '  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);\n' +
+      '}\n' +
+      'float hash2(vec2 p) {\n' +
+      '  return fract(sin(dot(p, vec2(269.5, 183.3))) * 43758.5453);\n' +
+      '}\n' +
+      '\n' +
+      'void main() {\n' +
+      '  vec2 uv = v_UV;\n' +
+      '  // Deep navy/purple gradient\n' +
+      '  vec3 col = mix(vec3(0.04, 0.04, 0.18), vec3(0.07, 0.03, 0.18), uv.x * 0.3 + uv.y * 0.7);\n' +
+      '  col = mix(col, vec3(0.03, 0.03, 0.12), uv.y);\n' +
+      '\n' +
+      '  // Nebula clouds\n' +
+      '  for (int i = 0; i < 3; i++) {\n' +
+      '    float fi = float(i);\n' +
+      '    vec2 center = vec2(0.3 + fi * 0.2, 0.35 + fi * 0.12);\n' +
+      '    center.x += sin(u_Time * (0.05 + fi * 0.02) + fi * 2.1) * 0.08;\n' +
+      '    center.y += cos(u_Time * (0.04 + fi * 0.015) + fi * 1.7) * 0.06;\n' +
+      '    float d = length(uv - center);\n' +
+      '    float nebula = smoothstep(0.35, 0.0, d);\n' +
+      '    vec3 nColor = i == 0 ? vec3(0.47, 0.16, 0.63) : (i == 1 ? vec3(0.16, 0.24, 0.71) : vec3(0.71, 0.16, 0.47));\n' +
+      '    col += nColor * nebula * 0.12;\n' +
+      '  }\n' +
+      '\n' +
+      '  // Star field\n' +
+      '  vec2 parallax = (u_Mouse - 0.5) * 0.02;\n' +
+      '  for (int i = 0; i < 180; i++) {\n' +
+      '    float fi = float(i);\n' +
+      '    vec2 starPos = vec2(hash(vec2(fi, 0.0)), hash(vec2(0.0, fi)));\n' +
+      '    float starSize = 0.5 + hash(vec2(fi, fi)) * 2.5;\n' +
+      '    starPos += parallax * (0.5 + starSize * 0.3);\n' +
+      '    starPos = fract(starPos);\n' +
+      '    float d = length((uv - starPos) * u_Res / min(u_Res.x, u_Res.y));\n' +
+      '    float r = starSize / min(u_Res.x, u_Res.y);\n' +
+      '    float brightness = 0.3 + hash2(vec2(fi, fi)) * 0.7;\n' +
+      '    float shimmer = 0.5 + 0.5 * sin(u_Time * 2.5 + hash(vec2(fi, 1.0)) * 6.283);\n' +
+      '    float alpha = brightness * (0.4 + shimmer * 0.6);\n' +
+      '    float star = smoothstep(r, 0.0, d) * alpha;\n' +
+      '    col += vec3(star);\n' +
+      '  }\n' +
+      '\n' +
+      '  fragColor = vec4(col, 1.0);\n' +
+      '}\n';
+
+    var FS_BG_OCEAN = '#version 300 es\n' +
+      'precision highp float;\n' +
+      'in vec2 v_UV;\n' +
+      'uniform float u_Time;\n' +
+      'uniform vec2 u_Res;\n' +
+      'out vec4 fragColor;\n' +
+      '\n' +
+      'float hash(vec2 p) {\n' +
+      '  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);\n' +
+      '}\n' +
+      '\n' +
+      'void main() {\n' +
+      '  vec2 uv = v_UV;\n' +
+      '  // Deep blue gradient (teal top, dark bottom)\n' +
+      '  vec3 col = mix(vec3(0.04, 0.31, 0.38), vec3(0.016, 0.094, 0.16), uv.y);\n' +
+      '\n' +
+      '  // Light rays from top\n' +
+      '  for (int i = 0; i < 5; i++) {\n' +
+      '    float fi = float(i);\n' +
+      '    float rayX = 0.15 + fi * 0.18;\n' +
+      '    float sway = sin(u_Time * 0.3 + fi * 1.3) * 0.03;\n' +
+      '    float rayW = (30.0 + fi * 10.0) / u_Res.x;\n' +
+      '    float angle = (fi - 2.0) * 0.08 + sin(u_Time * 0.2 + fi) * 0.03;\n' +
+      '    float dx = uv.x - (rayX + sway) - uv.y * angle;\n' +
+      '    float ray = smoothstep(rayW, 0.0, abs(dx)) * (1.0 - uv.y) * (0.04 + 0.02 * sin(u_Time * 0.5 + fi));\n' +
+      '    col += vec3(0.59, 0.86, 1.0) * ray;\n' +
+      '  }\n' +
+      '\n' +
+      '  // Caustic pattern at bottom\n' +
+      '  if (uv.y > 0.6) {\n' +
+      '    float caustic = 0.0;\n' +
+      '    for (int i = 0; i < 4; i++) {\n' +
+      '      float fi = float(i);\n' +
+      '      caustic += sin(uv.x * (8.0 + fi * 3.0) + u_Time * (0.8 + fi * 0.3)) *\n' +
+      '                 sin(uv.y * (6.0 + fi * 2.0) + u_Time * (0.5 + fi * 0.2)) * 0.03;\n' +
+      '    }\n' +
+      '    float fade = smoothstep(0.6, 0.8, uv.y);\n' +
+      '    col += vec3(0.39, 0.78, 1.0) * max(caustic, 0.0) * fade;\n' +
+      '  }\n' +
+      '\n' +
+      '  // Floating plankton\n' +
+      '  for (int i = 0; i < 60; i++) {\n' +
+      '    float fi = float(i);\n' +
+      '    vec2 pos = vec2(hash(vec2(fi, 3.0)), hash(vec2(3.0, fi)));\n' +
+      '    float speed = 0.005 + hash(vec2(fi, fi)) * 0.015;\n' +
+      '    float drift = (hash(vec2(fi, 7.0)) - 0.5) * 0.003;\n' +
+      '    pos.x = fract(pos.x + drift * u_Time * 60.0);\n' +
+      '    pos.y = fract(pos.y - speed * u_Time * 10.0);\n' +
+      '    float pSize = (0.5 + hash(vec2(fi, 5.0)) * 1.5) / min(u_Res.x, u_Res.y);\n' +
+      '    float d = length((uv - pos) * u_Res / min(u_Res.x, u_Res.y));\n' +
+      '    float palpha = (0.3 + 0.3 * sin(u_Time * 1.5 + hash(vec2(fi, 9.0)) * 6.283));\n' +
+      '    float pk = smoothstep(pSize, 0.0, d) * palpha;\n' +
+      '    col += vec3(0.59, 0.86, 1.0) * pk;\n' +
+      '  }\n' +
+      '\n' +
+      '  fragColor = vec4(col, 1.0);\n' +
+      '}\n';
+
+    var FS_BG_ABSTRACT = '#version 300 es\n' +
+      'precision highp float;\n' +
+      'in vec2 v_UV;\n' +
+      'uniform float u_Time;\n' +
+      'out vec4 fragColor;\n' +
+      '\n' +
+      'vec3 hsv2rgb(vec3 c) {\n' +
+      '  vec4 K = vec4(1.0, 2.0/3.0, 1.0/3.0, 3.0);\n' +
+      '  vec3 p = abs(fract(c.xxx + K.xyz) * 6.0 - K.www);\n' +
+      '  return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y);\n' +
+      '}\n' +
+      '\n' +
+      'float hash(vec2 p) {\n' +
+      '  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);\n' +
+      '}\n' +
+      '\n' +
+      'void main() {\n' +
+      '  vec2 uv = v_UV;\n' +
+      '  vec3 col = vec3(0.04);\n' +
+      '\n' +
+      '  // 4 animated color blobs\n' +
+      '  for (int i = 0; i < 4; i++) {\n' +
+      '    float fi = float(i);\n' +
+      '    vec2 center = vec2(\n' +
+      '      0.3 + fi * 0.15 + sin(u_Time * (0.1 + fi * 0.03) + fi * 2.0) * 0.2,\n' +
+      '      0.3 + fi * 0.1  + cos(u_Time * (0.1 + fi * 0.025) + fi * 1.5) * 0.2\n' +
+      '    );\n' +
+      '    float d = length(uv - center);\n' +
+      '    float blob = smoothstep(0.4, 0.0, d);\n' +
+      '    float hue = fract(fi * 0.25 + u_Time * 0.04);\n' +
+      '    vec3 blobColor = hsv2rgb(vec3(hue, 0.7, 0.45));\n' +
+      '    col += blobColor * blob * 0.2;\n' +
+      '  }\n' +
+      '\n' +
+      '  fragColor = vec4(col, 1.0);\n' +
+      '}\n';
+
+    function initBgShaders() {
+      if (!glProgBgSpace)    glProgBgSpace    = createProgram(VS_FULLSCREEN, FS_BG_SPACE);
+      if (!glProgBgOcean)    glProgBgOcean    = createProgram(VS_FULLSCREEN, FS_BG_OCEAN);
+      if (!glProgBgAbstract) glProgBgAbstract = createProgram(VS_FULLSCREEN, FS_BG_ABSTRACT);
+    }
+
+    function drawBgWebGL(time) {
+      if (BG_MODE === 'none') return;
+      var prog = null;
+      if (BG_MODE === 'space')    prog = glProgBgSpace;
+      else if (BG_MODE === 'ocean')    prog = glProgBgOcean;
+      else if (BG_MODE === 'abstract') prog = glProgBgAbstract;
+      if (!prog) return;
+
+      gl.useProgram(prog);
+      gl.bindVertexArray(glFSQuad.vao);
+      gl.uniform1f(gl.getUniformLocation(prog, 'u_Time'), time);
+      var uMouse = gl.getUniformLocation(prog, 'u_Mouse');
+      if (uMouse) gl.uniform2f(uMouse, bgMouseX, bgMouseY);
+      var uRes = gl.getUniformLocation(prog, 'u_Res');
+      if (uRes) gl.uniform2f(uRes, glW, glH);
+      gl.blendFunc(gl.ONE, gl.ZERO); // overwrite
+      gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
+      gl.bindVertexArray(null);
     }
 
     // ========= ЭТАП 6: Орб + Glow шейдеры =========
@@ -1955,6 +2355,9 @@
     });
 
     document.addEventListener('mousemove', function(e) {
+      // Track normalized mouse position for background parallax
+      bgMouseX = e.clientX / window.innerWidth;
+      bgMouseY = e.clientY / window.innerHeight;
       if (!draggedOrb) return;
       draggedOrb.x = e.clientX - draggedOrb.dragOff.x;
       draggedOrb.y = e.clientY - draggedOrb.dragOff.y;
@@ -2536,18 +2939,27 @@
       }
 
       // ====== RENDER ======
+      bgTime += _dt * 16.667 / 1000; // accumulate time in seconds
+
       if (RENDERER === 'canvas2d') {
       syncCanvasVisibility();  // show 2D canvas, hide WebGL canvas if any
-      // --- Canvas2D path (original, unchanged) ---
-      // Fade trail
-      ctx.globalCompositeOperation = 'source-over';
-      // Frame-rate independent fade: exponential decay compensation
-      // At 60fps (dt=1): effectiveAlpha = fadeAlpha (original behavior)
-      // At 120fps (dt=0.5): weaker per frame but same visual speed
-      // At 30fps (dt=2): stronger per frame, same visual speed
-      var fadeCorrected = 1 - Math.pow(1 - cfg.fadeAlpha, _dt);
-      ctx.fillStyle = 'rgba(0,0,0,' + fadeCorrected.toFixed(4) + ')';
-      ctx.fillRect(-10, -10, canvas.width + 20, canvas.height + 20);
+      // --- Canvas2D path ---
+
+      // Background: draw BEFORE fade trail (replaces black clear when active)
+      if (BG_MODE !== 'none') {
+        ctx.globalCompositeOperation = 'source-over';
+        drawBgCanvas2D(ctx, canvas.width, canvas.height, bgTime);
+        // Apply fade on top of background (semi-transparent black to blend particles)
+        var fadeCorrected = 1 - Math.pow(1 - cfg.fadeAlpha, _dt);
+        ctx.fillStyle = 'rgba(0,0,0,' + (fadeCorrected * 0.6).toFixed(4) + ')';
+        ctx.fillRect(-10, -10, canvas.width + 20, canvas.height + 20);
+      } else {
+        // Original fade trail (no background)
+        ctx.globalCompositeOperation = 'source-over';
+        var fadeCorrected = 1 - Math.pow(1 - cfg.fadeAlpha, _dt);
+        ctx.fillStyle = 'rgba(0,0,0,' + fadeCorrected.toFixed(4) + ')';
+        ctx.fillRect(-10, -10, canvas.width + 20, canvas.height + 20);
+      }
 
       // --- Per-orb: Fire ---
       ctx.globalCompositeOperation = 'lighter';
@@ -2898,9 +3310,17 @@
           gl.bindFramebuffer(gl.FRAMEBUFFER, currFBO.fbo);
           gl.viewport(0, 0, glW, glH);
 
-          // Fade pass: blit prevFBO with fade multiplier (exponential decay)
-          var fadeCorrected = 1.0 - Math.pow(1.0 - cfg.fadeAlpha, _dt);
-          drawFullscreenQuad(prevFBO.tex, 1.0 - fadeCorrected);
+          // Background: draw into FBO BEFORE fade pass when active
+          if (BG_MODE !== 'none') {
+            drawBgWebGL(bgTime);
+            // Lighter fade on top so particles blend nicely with background
+            var fadeCorrected = 1.0 - Math.pow(1.0 - cfg.fadeAlpha, _dt);
+            drawFullscreenQuad(prevFBO.tex, Math.max(0.0, 1.0 - fadeCorrected * 0.6));
+          } else {
+            // Original fade pass: blit prevFBO with fade multiplier (exponential decay)
+            var fadeCorrected = 1.0 - Math.pow(1.0 - cfg.fadeAlpha, _dt);
+            drawFullscreenQuad(prevFBO.tex, 1.0 - fadeCorrected);
+          }
 
           // --- Fire particles (additive blend) ---
           if (cfg.fire) {
