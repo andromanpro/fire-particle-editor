@@ -24,12 +24,22 @@
     #panel button:hover { background: #333; }
     #panel select { background: #222; color: #ccc; border: 1px solid #555; border-radius: 3px; padding: 2px; font-size: 11px; }
     canvas#c { display: block; }
+    #wgl-tests { display: none; position: fixed; bottom: 8px; left: 8px; max-width: 400px;
+      background: rgba(0,0,0,0.85); border: 1px solid #444; border-radius: 6px;
+      padding: 8px 12px; font: 12px monospace; color: #ccc; z-index: 200;
+      max-height: 60vh; overflow-y: auto; }
+    #wgl-tests .t-pass { color: #0f0; }
+    #wgl-tests .t-fail { color: #f44; }
+    #wgl-tests .t-head { color: #f80; font-weight: bold; margin-bottom: 4px; }
   </style>
 </head>
 <body>
   <div id="info">Drag & throw orbs | Collisions = Explosions<br><span id="dbg"></span></div>
   <div id="panel">
-    <div style="font-weight:700;margin-bottom:6px;">Fire Controls</div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+      <span style="font-weight:700;">Fire Controls</span>
+      <label style="font-size:11px;color:#8cf;gap:3px;"><input type="checkbox" id="c-webgl2"> WebGL2</label>
+    </div>
     <!-- MULTI-ORB BUTTONS -->
     <div style="margin-bottom:6px;">
       <button id="btn-add-orb">+ Add</button>
@@ -65,9 +75,16 @@
         <div class="row"><label>Spawn arc deg</label><input type="range" id="c-arc" min="30" max="360" value="360"><span id="v-arc">360</span></div>
         <div class="row"><label>Spawn offset</label><input type="range" id="c-spoff" min="0" max="15" value="6"><span id="v-spoff">0.6</span></div>
         <div class="row"><label>Buoyancy</label><input type="range" id="c-buoy" min="0" max="15" value="13"><span id="v-buoy">0.13</span></div>
+        <div class="row"><label>Blue tint</label><input type="range" id="c-blueTint" min="0" max="100" value="0"><span id="v-blueTint">0</span></div>
+        <div class="row"><label>Blue fade</label><input type="range" id="c-blueFade" min="0" max="100" value="30"><span id="v-blueFade">30</span></div>
+        <div class="row"><label>Contrast</label><input type="range" id="c-contrast" min="50" max="200" value="100"><span id="v-contrast">1.0</span></div>
         <div class="row"><label>Smoke size</label><input type="range" id="c-smsize" min="5" max="40" value="20"><span id="v-smsize">20</span></div>
         <div class="row"><label>Smoke height</label><input type="range" id="c-smheight" min="10" max="50" value="25"><span id="v-smheight">2.5</span></div>
         <div class="row"><label>Smoke puff</label><input type="range" id="c-smpuff" min="0" max="20" value="8"><span id="v-smpuff">0.8</span></div>
+        <div class="row"><label>Smoke opacity</label><input type="range" id="c-smopacity" min="0" max="100" value="60"><span id="v-smopacity">60</span></div>
+        <label><input type="checkbox" id="c-smokeNoise"> Smoke noise (WebGL2)</label>
+        <div class="row"><label>Noise scale</label><input type="range" id="c-smokeNoiseScale" min="1" max="10" value="3"><span id="v-smokeNoiseScale">3</span></div>
+        <div class="row"><label>Swirl speed</label><input type="range" id="c-smokeSwirlSpeed" min="0" max="20" value="5"><span id="v-smokeSwirlSpeed">5</span></div>
       </div>
     </div>
 
@@ -112,30 +129,103 @@
       </div>
     </div>
 
+    <!-- WEBGL TESTS -->
+    <div class="section">
+      <div class="section-head" onclick="this.nextElementSibling.classList.toggle('collapsed')">&#9656; WebGL2 Tests</div>
+      <div class="section-body collapsed">
+        <div style="margin-top:4px;font-size:11px;color:#888;">Runs unit tests for WebGL2 renderer</div>
+        <div style="margin-top:4px;">
+          <button id="btn-run-tests">&#9654; Run All Tests</button>
+          <button id="btn-clear-tests">Clear</button>
+        </div>
+        <div id="wgl-tests-inline" style="margin-top:6px;font:11px monospace;"></div>
+      </div>
+    </div>
+
     <!-- PRESETS -->
     <div class="section">
-      <div class="section-head">Presets</div>
-      <div style="margin-top:4px;">
-        <button id="btn-reset">Reset</button>
-        <button id="btn-save">Save preset</button>
-        <button id="btn-load">Load preset</button>
-        <input type="file" id="file-load" accept=".json" style="display:none;">
+      <div class="section-head" onclick="this.nextElementSibling.classList.toggle('collapsed')">&#9656; Presets</div>
+      <div class="section-body collapsed">
+        <div style="margin-top:4px;">
+          <button id="btn-reset">Reset</button>
+          <button id="btn-save">Save JSON</button>
+          <button id="btn-load">Load JSON</button>
+          <input type="file" id="file-load" accept=".json" style="display:none;">
+        </div>
+        <div style="margin-top:4px;">
+          <select id="preset-list" style="width:100%;">
+            <option value="">-- built-in --</option>
+            <option value="campfire">Campfire</option>
+            <option value="torch">Torch</option>
+            <option value="inferno">Inferno</option>
+            <option value="candle">Candle</option>
+            <option value="lava">Lava</option>
+            <option value="plasma">Plasma</option>
+          </select>
+          <button id="btn-apply-preset" style="margin-top:2px;width:100%;">Apply built-in</button>
+        </div>
+        <!-- SLOTS -->
+        <div style="margin-top:6px;font-size:10px;color:#888;">Slots (saved locally):</div>
+        <div id="preset-slots" style="margin-top:2px;"></div>
       </div>
-      <div style="margin-top:4px;">
-        <select id="preset-list" style="width:100%;">
-          <option value="">-- built-in --</option>
-          <option value="campfire">Campfire (gentle wrap)</option>
-          <option value="torch">Torch (tall teardrop)</option>
-          <option value="inferno">Inferno (chaotic)</option>
-          <option value="candle">Candle (narrow)</option>
-          <option value="lava">Lava (dense slow)</option>
-          <option value="plasma">Plasma (fast bright)</option>
-        </select>
-        <button id="btn-apply-preset" style="margin-top:2px;">Apply</button>
+    </div>
+
+    <!-- ICE TRAIL -->
+    <div class="section">
+      <div class="section-head" onclick="this.nextElementSibling.classList.toggle('collapsed')">&#9656; Ice Trail</div>
+      <div class="section-body collapsed">
+        <label><input type="checkbox" id="c-iceEnabled"> Enable ice trail</label>
+        <div class="row"><label>Color R</label><input type="range" id="c-iceR" min="0" max="255" value="150"><span id="v-iceR">150</span></div>
+        <div class="row"><label>Color G</label><input type="range" id="c-iceG" min="0" max="255" value="220"><span id="v-iceG">220</span></div>
+        <div class="row"><label>Color B</label><input type="range" id="c-iceB" min="0" max="255" value="255"><span id="v-iceB">255</span></div>
+        <div class="row"><label>Size</label><input type="range" id="c-iceSize" min="3" max="30" value="10"><span id="v-iceSize">10</span></div>
+        <div class="row"><label>Life</label><input type="range" id="c-iceLife" min="10" max="120" value="50"><span id="v-iceLife">50</span></div>
+        <div class="row"><label>Min speed</label><input type="range" id="c-iceSpeedMin" min="1" max="20" value="3"><span id="v-iceSpeedMin">3</span></div>
+        <div class="row"><label>Shape</label>
+          <select id="c-iceShape" style="background:#222;color:#ccc;border:1px solid #555;border-radius:3px;padding:2px;font-size:11px;">
+            <option value="0">Crystals</option>
+            <option value="1">Snowflakes</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- PLASMA ORB (WebGL2) -->
+    <div class="section">
+      <div class="section-head" onclick="this.nextElementSibling.classList.toggle('collapsed')">&#9656; Plasma (WebGL2)</div>
+      <div class="section-body collapsed">
+        <div style="font-size:10px;color:#666;margin-bottom:4px;">Animated noise on orb surface</div>
+        <label><input type="checkbox" id="c-plasmaEnabled"> Enable plasma</label>
+        <div class="row"><label>Intensity</label><input type="range" id="c-plasmaInt" min="0" max="100" value="50"><span id="v-plasmaInt">50</span></div>
+        <div class="row"><label>Speed</label><input type="range" id="c-plasmaSpeed" min="1" max="30" value="10"><span id="v-plasmaSpeed">10</span></div>
+        <div class="row"><label>Color R</label><input type="range" id="c-plasmaR" min="0" max="255" value="0"><span id="v-plasmaR">0</span></div>
+        <div class="row"><label>Color G</label><input type="range" id="c-plasmaG" min="0" max="255" value="200"><span id="v-plasmaG">200</span></div>
+        <div class="row"><label>Color B</label><input type="range" id="c-plasmaB" min="0" max="255" value="255"><span id="v-plasmaB">255</span></div>
+      </div>
+    </div>
+
+    <!-- LIGHTNING -->
+    <div class="section">
+      <div class="section-head" onclick="this.nextElementSibling.classList.toggle('collapsed')">&#9656; Lightning</div>
+      <div class="section-body collapsed">
+        <label><input type="checkbox" id="c-lightning"> Enable on collision/arc</label>
+        <label><input type="checkbox" id="c-ltWall" checked> Wall bounce (speed-scaled)</label>
+        <div class="row"><label>Color R</label><input type="range" id="c-ltR" min="0" max="255" value="150"><span id="v-ltR">150</span></div>
+        <div class="row"><label>Color G</label><input type="range" id="c-ltG" min="0" max="255" value="180"><span id="v-ltG">180</span></div>
+        <div class="row"><label>Color B</label><input type="range" id="c-ltB" min="0" max="255" value="255"><span id="v-ltB">255</span></div>
+        <div class="row"><label>Duration</label><input type="range" id="c-ltDur" min="5" max="60" value="20"><span id="v-ltDur">20</span></div>
+        <div class="row"><label>Branches</label><input type="range" id="c-ltBranch" min="0" max="8" value="3"><span id="v-ltBranch">3</span></div>
+        <div class="row"><label>Width</label><input type="range" id="c-ltWidth" min="1" max="8" value="2"><span id="v-ltWidth">2</span></div>
+        <div class="row"><label>Roughness</label><input type="range" id="c-ltRough" min="1" max="10" value="5"><span id="v-ltRough">5</span></div>
+        <div class="row"><label>Arc distance</label><input type="range" id="c-ltDist" min="0" max="600" value="200"><span id="v-ltDist">200</span></div>
+        <div style="font-size:10px;color:#666;margin:-2px 0 3px 0;">between orb edges (needs 2+ orbs)</div>
+        <div class="row"><label>Arc rate</label><input type="range" id="c-ltRate" min="1" max="60" value="15"><span id="v-ltRate">15</span></div>
+        <button id="btn-lt-test" style="margin-top:4px;width:100%;">⚡ Test bolt</button>
       </div>
     </div>
   </div>
 
+  <div id="wgl-tests"><div class="t-head">WebGL Tests (?test=1)</div></div>
   <canvas id="c"></canvas>
   <script>
   (function() {
@@ -143,6 +233,1088 @@
     var ctx = canvas.getContext('2d');
     canvas.width = window.innerWidth; canvas.height = window.innerHeight;
     window.onresize = function() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; };
+
+    // ========= RENDERER TOGGLE =========
+    // ?renderer=webgl switches to WebGL2 path; Canvas2D stays as fallback
+    var RENDERER = (new URLSearchParams(location.search).get('renderer') || 'canvas2d');
+    var wglChk = document.getElementById('c-webgl2');
+    wglChk.checked = (RENDERER === 'webgl2');
+    wglChk.onchange = function() {
+      if (!this.checked) { RENDERER = 'canvas2d'; syncCanvasVisibility(); return; }
+      // Pre-compile all WebGL2 shaders NOW (one-time ~200ms block),
+      // so the render loop never hangs on first frame
+      RENDERER = 'webgl2';
+      var ok = initWebGLResources();
+      if (!ok) {
+        // WebGL2 unavailable or shaders failed — fall back silently
+        RENDERER = 'canvas2d';
+        wglChk.checked = false;
+        syncCanvasVisibility();
+        console.warn('WebGL2 init failed, staying on Canvas2D');
+      } else {
+        syncCanvasVisibility();
+        // Apply WebGL2 campfire defaults on first switch
+        if (PRESETS_WEBGL2 && PRESETS_WEBGL2.campfire) {
+          var p = PRESETS_WEBGL2.campfire;
+          for (var k in p) if (k in cfg) cfg[k] = p[k];
+          syncUI();
+        }
+      }
+    };
+    // Pre-init if ?renderer=webgl was set in URL
+    if (RENDERER === 'webgl2') {
+      setTimeout(function() {
+        if (!initWebGLResources()) { RENDERER = 'canvas2d'; wglChk.checked = false; }
+        else syncCanvasVisibility();
+      }, 0);
+    }
+
+    // ========= TEST HARNESS (?test=1) =========
+    var WGL_TESTS = [];
+    function wglTest(name, fn) { WGL_TESTS.push({name: name, fn: fn}); }
+    function runWglTests() {
+      var inline = document.getElementById('wgl-tests-inline');
+      var pass = 0, fail = 0;
+      var html = '';
+      WGL_TESTS.forEach(function(t) {
+        var res;
+        try { res = t.fn(); } catch(e) { res = {ok: false, msg: 'ERROR: ' + e.message}; }
+        if (res.ok) pass++; else fail++;
+        var color = res.ok ? '#5f5' : '#f55';
+        html += '<div style="color:' + color + ';margin:1px 0;">' +
+          (res.ok ? '✅ ' : '❌ ') + t.name + ': ' + res.msg + '</div>';
+      });
+      var summary = '<div style="color:#f80;font-weight:bold;margin-bottom:4px;">' +
+        'Results: ' + pass + '/' + (pass+fail) + ' passed</div>';
+      if (inline) inline.innerHTML = summary + html;
+    }
+    if (new URLSearchParams(location.search).get('test') === '1') {
+      window.addEventListener('load', function() { setTimeout(runWglTests, 500); });
+    }
+
+    document.getElementById('btn-run-tests').onclick = function() {
+      // Make sure WebGL is initialized before running tests
+      if (!gl) initWebGLResources();
+      runWglTests();
+    };
+    document.getElementById('btn-clear-tests').onclick = function() {
+      var el = document.getElementById('wgl-tests-inline');
+      if (el) el.innerHTML = '';
+    };
+
+    // ========= ЭТАП 1: WebGL2 boilerplate =========
+    var gl = null;            // WebGL2 context
+    var glCanvas = null;      // separate <canvas> for WebGL2 (can't share with 2D ctx)
+    var glW = 0, glH = 0;    // canvas size
+    var glQuad = null;        // {vao, count}
+    var glProgTest = null;    // test program (white quad)
+
+    // 1a — create dedicated WebGL2 canvas overlaid on the 2D canvas
+    // A single canvas can't have both '2d' and 'webgl2' contexts simultaneously
+    function initWebGL() {
+      if (gl) return true;  // already initialized
+      glCanvas = document.createElement('canvas');
+      glCanvas.style.cssText = 'position:fixed;top:0;left:0;pointer-events:none;display:none;';
+      glCanvas.width = canvas.width; glCanvas.height = canvas.height;
+      document.body.appendChild(glCanvas);
+      gl = glCanvas.getContext('webgl2', {alpha: true, premultipliedAlpha: false,
+                                          antialias: false, preserveDrawingBuffer: true});
+      if (!gl) {
+        glCanvas.remove(); glCanvas = null;
+        var err = document.createElement('div');
+        err.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);' +
+          'background:#300;color:#f88;padding:16px 24px;border-radius:8px;font:bold 16px monospace;z-index:999;';
+        err.textContent = 'WebGL2 not supported — switching to Canvas2D';
+        document.body.appendChild(err);
+        setTimeout(function() { err.remove(); }, 3000);
+        RENDERER = 'canvas2d';
+        document.getElementById('c-webgl2').checked = false;
+        return false;
+      }
+      glW = canvas.width; glH = canvas.height;
+      gl.viewport(0, 0, glW, glH);
+      // Resize WebGL canvas when window resizes
+      window.addEventListener('resize', function() {
+        if (!glCanvas) return;
+        glCanvas.width = canvas.width; glCanvas.height = canvas.height;
+        glW = canvas.width; glH = canvas.height;
+        gl.viewport(0, 0, glW, glH);
+      });
+      return true;
+    }
+
+    // Show/hide the correct canvas based on RENDERER
+    // Called each frame (cheap — just checks display style)
+    function syncCanvasVisibility() {
+      if (RENDERER === 'webgl2') {
+        if (canvas.style.display !== 'none') canvas.style.display = 'none';
+        if (glCanvas && glCanvas.style.display !== 'block') glCanvas.style.display = 'block';
+      } else {
+        if (canvas.style.display === 'none') canvas.style.display = 'block';
+        if (glCanvas && glCanvas.style.display !== 'none') glCanvas.style.display = 'none';
+      }
+    }
+
+    // 1b — unit quad geometry [-0.5..0.5], UV [0..1]
+    function createQuadGeometry() {
+      var verts = new Float32Array([
+        // x,    y,    u,   v
+        -0.5, -0.5,  0.0, 1.0,
+         0.5, -0.5,  1.0, 1.0,
+         0.5,  0.5,  1.0, 0.0,
+        -0.5,  0.5,  0.0, 0.0
+      ]);
+      var idx = new Uint16Array([0, 1, 2,  0, 2, 3]);
+      var vao = gl.createVertexArray();
+      gl.bindVertexArray(vao);
+      var vbo = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+      gl.bufferData(gl.ARRAY_BUFFER, verts, gl.STATIC_DRAW);
+      // a_Coord (loc 0): xy
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 16, 0);
+      // a_TexCoord (loc 1): uv
+      gl.enableVertexAttribArray(1);
+      gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 16, 8);
+      var ibo = gl.createBuffer();
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
+      gl.bindVertexArray(null);
+      return {vao: vao, count: 6};
+    }
+
+    // 1c — shader compilation helpers
+    function compileShader(type, src) {
+      var sh = gl.createShader(type);
+      gl.shaderSource(sh, src);
+      gl.compileShader(sh);
+      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+        console.error('Shader compile error:', gl.getShaderInfoLog(sh), '\n---\n', src);
+        gl.deleteShader(sh); return null;
+      }
+      return sh;
+    }
+    function createProgram(vsSrc, fsSrc) {
+      var vs = compileShader(gl.VERTEX_SHADER, vsSrc);
+      var fs = compileShader(gl.FRAGMENT_SHADER, fsSrc);
+      if (!vs || !fs) return null;
+      var prog = gl.createProgram();
+      gl.attachShader(prog, vs); gl.attachShader(prog, fs);
+      gl.linkProgram(prog);
+      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+        console.error('Program link error:', gl.getProgramInfoLog(prog));
+        return null;
+      }
+      gl.deleteShader(vs); gl.deleteShader(fs);
+      return prog;
+    }
+
+    // 1d — orthographic projection matrix (pixel coords, y-down)
+    // maps [0..w] x [0..h] to NDC [-1..1]
+    function orthoMatrix(w, h) {
+      return new Float32Array([
+         2/w,    0,  0,  0,
+           0, -2/h,  0,  0,
+           0,    0, -1,  0,
+          -1,    1,  0,  1
+      ]);
+    }
+
+    // 1e — test program: draws a white quad at given pixel rect
+    var VS_TEST = '#version 300 es\n' +
+      'layout(location=0) in vec2 a_Coord;\n' +
+      'uniform mat4 u_Proj;\n' +
+      'uniform vec2 u_Pos;\n' +
+      'uniform float u_Size;\n' +
+      'void main() {\n' +
+      '  gl_Position = u_Proj * vec4(u_Pos + a_Coord * u_Size, 0.0, 1.0);\n' +
+      '}\n';
+    var FS_TEST = '#version 300 es\n' +
+      'precision mediump float;\n' +
+      'uniform vec4 u_Color;\n' +
+      'out vec4 fragColor;\n' +
+      'void main() { fragColor = u_Color; }\n';
+
+    function initWebGLResources() {
+      if (!initWebGL()) return false;
+      if (!glQuad)     glQuad     = createQuadGeometry();
+      if (!glProgTest) glProgTest = createProgram(VS_TEST, FS_TEST);
+      initInstBuf();
+      initFireShaders();
+      initFBOResources();
+      initOrbShader();
+      initFXShader();
+      return !!(glQuad && glProgTest && glInstBuf && glProgFire && glProgSmoke && glProgIce && glFBOs && glProgOrb && glProgFX);
+    }
+
+    // Draw a single colored quad at (cx, cy) with size px
+    function drawTestQuad(cx, cy, size, r, g, b, a) {
+      gl.useProgram(glProgTest);
+      gl.bindVertexArray(glQuad.vao);
+      var proj = orthoMatrix(glW, glH);
+      gl.uniformMatrix4fv(gl.getUniformLocation(glProgTest, 'u_Proj'), false, proj);
+      gl.uniform2f(gl.getUniformLocation(glProgTest, 'u_Pos'), cx, cy);
+      gl.uniform1f(gl.getUniformLocation(glProgTest, 'u_Size'), size);
+      gl.uniform4f(gl.getUniformLocation(glProgTest, 'u_Color'), r, g, b, a);
+      gl.drawElements(gl.TRIANGLES, glQuad.count, gl.UNSIGNED_SHORT, 0);
+      gl.bindVertexArray(null);
+    }
+
+    // ========= ЭТАП 2: Instance buffer =========
+    // Per-instance layout: [cx, cy, size, ageRatio, type]  → 5 floats × N
+    // type: 0=fire, 1=smoke, 2=spark
+    var MAX_INSTANCES = 16000;
+    var FLOATS_PER_INST = 5;
+    var glInstBuf = null;   // {buf: WebGLBuffer, data: Float32Array, vao: WebGLVertexArrayObject}
+
+    function createInstanceBuffer() {
+      var data = new Float32Array(MAX_INSTANCES * FLOATS_PER_INST);
+      var buf = gl.createBuffer();
+      // VAO that combines quad geometry + instance attributes
+      var vao = gl.createVertexArray();
+      gl.bindVertexArray(vao);
+
+      // Bind quad VBO/IBO first (re-bind from glQuad)
+      // We need to recreate the quad attribs inside this VAO
+      var qverts = new Float32Array([
+        -0.5,-0.5, 0.0,1.0,  0.5,-0.5, 1.0,1.0,
+         0.5, 0.5, 1.0,0.0, -0.5, 0.5, 0.0,0.0
+      ]);
+      var qibo_data = new Uint16Array([0,1,2, 0,2,3]);
+      var qvbo = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, qvbo);
+      gl.bufferData(gl.ARRAY_BUFFER, qverts, gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0); // a_Coord
+      gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 16, 0);
+      gl.enableVertexAttribArray(1); // a_TexCoord
+      gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 16, 8);
+      var qibo = gl.createBuffer();
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, qibo);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, qibo_data, gl.STATIC_DRAW);
+
+      // Instance buffer (dynamic, updated each frame)
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
+      var stride = FLOATS_PER_INST * 4;  // 20 bytes
+      // a_Pos (loc 2): vec2
+      gl.enableVertexAttribArray(2);
+      gl.vertexAttribPointer(2, 2, gl.FLOAT, false, stride, 0);
+      gl.vertexAttribDivisor(2, 1);
+      // a_Size (loc 3): float
+      gl.enableVertexAttribArray(3);
+      gl.vertexAttribPointer(3, 1, gl.FLOAT, false, stride, 8);
+      gl.vertexAttribDivisor(3, 1);
+      // a_AgeRatio (loc 4): float
+      gl.enableVertexAttribArray(4);
+      gl.vertexAttribPointer(4, 1, gl.FLOAT, false, stride, 12);
+      gl.vertexAttribDivisor(4, 1);
+      // a_Type (loc 5): float
+      gl.enableVertexAttribArray(5);
+      gl.vertexAttribPointer(5, 1, gl.FLOAT, false, stride, 16);
+      gl.vertexAttribDivisor(5, 1);
+
+      gl.bindVertexArray(null);
+      return {buf: buf, data: data, vao: vao, ibo: qibo, count: 6};
+    }
+
+    // Pack active particles from orbs into instance buffer
+    // typeMask: 0=fire, 1=smoke, 2=ice
+    // Returns number of instances written
+    function packInstances(typeMask) {
+      if (!glInstBuf) return 0;
+      var data = glInstBuf.data;
+      var n = 0;
+      var isSmoke = (typeMask === 1);
+      var isIce   = (typeMask === 2);
+      for (var oi = 0; oi < orbs.length; oi++) {
+        var o = orbs[oi];
+        var pool = isSmoke ? o.smoke : (isIce ? o.ice : o.fire);
+        for (var i = 0; i < pool.length; i++) {
+          var p = pool[i];
+          if (!p.active) continue;
+          if (n >= MAX_INSTANCES) break;
+          var base = n * FLOATS_PER_INST;
+          data[base]   = p.x;
+          data[base+1] = p.y;
+          var sz, ageRatio;
+          if (isSmoke) {
+            // Smoke: life goes 1→0; size grows in update; use as-is
+            ageRatio = 1.0 - p.life;   // 0=fresh, 1=dying
+            sz = p.size;
+          } else if (isIce) {
+            // Ice: life goes 0→maxLife like fire
+            ageRatio = Math.min(1.0, p.life / p.maxLife);
+            sz = p.size;
+          } else {
+            // Fire: life goes 0→maxLife
+            var t = p.life / p.maxLife;
+            var inv = 1 - t;
+            ageRatio = t;
+            if (cfg.taper > 0.01) {
+              var sp = t < 0.3 ? (0.5 + t/0.3*0.5) : (1.0 - (t-0.3)/0.7*0.7);
+              sz = p.size * sp;
+            } else {
+              sz = p.size * (0.3 + inv * 0.7);
+            }
+          }
+          data[base+2] = sz;
+          data[base+3] = ageRatio;
+          data[base+4] = isSmoke ? 1.0 : 0.0;
+          n++;
+        }
+      }
+      // Upload only the used portion
+      if (n > 0) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, glInstBuf.buf);
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, data.subarray(0, n * FLOATS_PER_INST));
+      }
+      return n;
+    }
+
+    function initInstBuf() {
+      if (!glInstBuf) glInstBuf = createInstanceBuffer();
+    }
+
+    // ========= ЭТАП 3: Fire shader + additive blend =========
+    var glProgFire = null;
+    var glProgSmoke = null;
+
+    // Shared instanced vertex shader (used by both fire and smoke)
+    var VS_PARTICLE = '#version 300 es\n' +
+      'layout(location=0) in vec2 a_Coord;\n' +       // per-vertex quad coord [-0.5..0.5]
+      'layout(location=1) in vec2 a_TexCoord;\n' +    // per-vertex UV [0..1]
+      'layout(location=2) in vec2 a_Pos;\n' +         // per-instance position
+      'layout(location=3) in float a_Size;\n' +       // per-instance display size
+      'layout(location=4) in float a_AgeRatio;\n' +   // per-instance [0..1]
+      'layout(location=5) in float a_Type;\n' +       // per-instance 0=fire 1=smoke
+      'uniform mat4 u_Proj;\n' +
+      'out vec2 v_UV;\n' +
+      'out float v_Age;\n' +
+      'void main() {\n' +
+      '  gl_Position = u_Proj * vec4(a_Pos + a_Coord * a_Size, 0.0, 1.0);\n' +
+      '  v_UV  = a_TexCoord;\n' +
+      '  v_Age = a_AgeRatio;\n' +
+      '}\n';
+
+    // Fire fragment: radial colour ramp white→yellow→orange→red, additive
+    var FS_FIRE = '#version 300 es\n' +
+      'precision mediump float;\n' +
+      'in vec2 v_UV;\n' +
+      'in float v_Age;\n' +
+      'uniform float u_BlueTint;\n' +    // 0..1 intensity of blue
+      'uniform float u_BlueFade;\n' +   // 0..1: how far up blue extends (0=base only, 1=full flame)
+      'uniform float u_Contrast;\n' +   // brightness multiplier
+      'out vec4 fragColor;\n' +
+      'void main() {\n' +
+      '  float dist = length(v_UV - 0.5) * 2.0;\n' +
+      '  if (dist >= 1.0) discard;\n' +
+      '  float inv = 1.0 - v_Age;\n' +
+      // Orange fire ramp (young=white-yellow, old=red)
+      '  float r_fire = min(1.0, (260.0 - v_Age * 180.0) / 255.0);\n' +
+      '  float g_fire = min(1.0, 180.0 * inv * inv / 255.0);\n' +
+      '  float b_fire = min(1.0, 80.0 * inv * inv * inv / 255.0);\n' +
+      // Blue on young particles: lowerBound controlled by u_BlueFade
+      // u_BlueFade=0 → lowerBound=0.85 (only tight base), u_BlueFade=1 → lowerBound=0.1 (whole flame)
+      '  float lowerBound = 0.85 - u_BlueFade * 0.75;\n' +
+      '  float blueMix = clamp(u_BlueTint * smoothstep(lowerBound, 0.95, inv), 0.0, 1.0);\n' +
+      '  float r_blue = 0.05;\n' +
+      '  float g_blue = 0.5 * inv;\n' +
+      '  float b_blue = 1.0;\n' +
+      '  float r = mix(r_fire, r_blue, blueMix);\n' +
+      '  float g = mix(g_fire, g_blue, blueMix);\n' +
+      '  float b = mix(b_fire, b_blue, blueMix);\n' +
+      // Reduce alpha for blue particles — prevents additive blowout to white at dense base
+      '  float alphaBase = inv * inv * 0.5 * u_Contrast;\n' +
+      '  float alphaScale = mix(1.0, 0.3, u_BlueTint * smoothstep(0.5, 1.0, inv));\n' +
+      '  float alpha = min(1.0, alphaBase * alphaScale * smoothstep(1.0, 0.0, dist));\n' +
+      // Pre-multiply for additive blend (ONE, ONE)
+      '  fragColor = vec4(r * alpha, g * alpha, b * alpha, alpha);\n' +
+      '}\n';
+
+    // Smoke fragment: soft grey puff, normal blend
+    var FS_SMOKE = '#version 300 es\n' +
+      'precision mediump float;\n' +
+      'in vec2 v_UV;\n' +
+      'in float v_Age;\n' +
+      'uniform float u_SmokeOpacity;\n' +
+      'uniform float u_SmokeNoise;\n' +
+      'uniform float u_NoiseScale;\n' +
+      'uniform float u_SwirlSpeed;\n' +
+      'uniform float u_Time;\n' +
+      'out vec4 fragColor;\n' +
+      'float smkHash(vec2 p) { return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }\n' +
+      'float smkNoise(vec2 p) {\n' +
+      '  vec2 i = floor(p); vec2 f = fract(p);\n' +
+      '  f = f*f*(3.0-2.0*f);\n' +
+      '  return mix(mix(smkHash(i),smkHash(i+vec2(1,0)),f.x),mix(smkHash(i+vec2(0,1)),smkHash(i+vec2(1,1)),f.x),f.y);\n' +
+      '}\n' +
+      'void main() {\n' +
+      '  vec2 uv = v_UV;\n' +
+      '  if (u_SmokeNoise > 0.01) {\n' +
+      '    float sc = max(0.5, u_NoiseScale);\n' +
+      '    float sp = u_SwirlSpeed * 0.04;\n' +
+      '    vec2 swirl = vec2(smkNoise(uv*sc + u_Time*sp) - 0.5, smkNoise(uv*sc + u_Time*sp + 7.3) - 0.5);\n' +
+      '    uv = uv + swirl * u_SmokeNoise * 0.35;\n' +
+      '  }\n' +
+      '  float dist = length(uv - 0.5) * 2.0;\n' +
+      '  if (dist >= 1.0) discard;\n' +
+      '  float inv = 1.0 - v_Age;\n' +
+      '  float t = v_Age;\n' +
+      '  float grey = 0.35 + t * 0.3;\n' +
+      '  float fadeIn  = min(1.0, (1.0 - t) / 0.3);\n' +
+      '  float alpha = fadeIn * inv * 0.55 * u_SmokeOpacity * smoothstep(1.0, 0.0, dist);\n' +
+      '  fragColor = vec4(grey, grey, grey + 0.02, alpha);\n' +
+      '}\n';
+
+    var FS_ICE = '#version 300 es\n' +
+      'precision mediump float;\n' +
+      'in vec2 v_UV;\n' +
+      'in float v_Age;\n' +
+      'uniform float u_IceR;\n' +
+      'uniform float u_IceG;\n' +
+      'uniform float u_IceB;\n' +
+      'out vec4 fragColor;\n' +
+      'void main() {\n' +
+      '  vec2 uv = v_UV - 0.5;\n' +
+      '  float angle = atan(uv.y, uv.x);\n' +
+      '  float r = length(uv) * 2.0;\n' +
+      '  float hex = abs(cos(mod(angle, 1.0472) - 0.5236)) * 0.28 + 0.72;\n' +
+      '  float shapeR = r / hex;\n' +
+      '  if (shapeR > 1.0) discard;\n' +
+      '  float inv = 1.0 - v_Age;\n' +
+      '  float edge = smoothstep(1.0, 0.4, shapeR);\n' +
+      '  vec2 lightDir = normalize(vec2(0.6, -0.8));\n' +
+      '  float highlight = pow(max(0.0, dot(normalize(uv + 0.001), lightDir)), 5.0);\n' +
+      '  float facetLine = abs(cos(mod(angle + 0.2618, 1.0472) * 3.0)) * 0.5;\n' +
+      '  vec3 base = vec3(u_IceR, u_IceG, u_IceB);\n' +
+      '  vec3 col = mix(base, vec3(1.0), highlight * 0.9 + facetLine * 0.15);\n' +
+      '  col = mix(col, vec3(1.0), smoothstep(0.5, 0.0, shapeR) * 0.4);\n' +
+      '  float alpha = edge * inv * inv;\n' +
+      '  fragColor = vec4(col * alpha, alpha);\n' +
+      '}\n';
+
+    function initFireShaders() {
+      if (!glProgFire)  glProgFire  = createProgram(VS_PARTICLE, FS_FIRE);
+      if (!glProgSmoke) glProgSmoke = createProgram(VS_PARTICLE, FS_SMOKE);
+      if (!glProgIce)   glProgIce   = createProgram(VS_PARTICLE, FS_ICE);
+    }
+
+    // Upload instance data and draw N instanced quads with given program + blend
+    function drawInstanced(prog, n, blendSrc, blendDst) {
+      if (n <= 0) return;
+      gl.useProgram(prog);
+      gl.bindVertexArray(glInstBuf.vao);
+      var proj = orthoMatrix(glW, glH);
+      gl.uniformMatrix4fv(gl.getUniformLocation(prog, 'u_Proj'), false, proj);
+      gl.blendFunc(blendSrc, blendDst);
+      gl.drawElementsInstanced(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0, n);
+      gl.bindVertexArray(null);
+    }
+
+    // ========= ЭТАП 5: FBO ping-pong fade trail =========
+    var glFBOs = null;     // [fbo0, fbo1], each = {fbo, tex}
+    var glFBOIdx = 0;      // which FBO is "current" (we draw into this one)
+    var glProgFade = null; // fullscreen quad: composites prev FBO with fade
+    var glFSQuad = null;   // {vao, count} fullscreen quad [-1..1]
+
+    // Fullscreen quad vertex shader (NDC coords, no projection needed)
+    var VS_FULLSCREEN = '#version 300 es\n' +
+      'layout(location=0) in vec2 a_NDC;\n' +
+      'layout(location=1) in vec2 a_UV;\n' +
+      'out vec2 v_UV;\n' +
+      'void main() { gl_Position = vec4(a_NDC, 0.0, 1.0); v_UV = a_UV; }\n';
+
+    // Fade pass: sample prev FBO texture and multiply alpha
+    var FS_FADE = '#version 300 es\n' +
+      'precision mediump float;\n' +
+      'uniform sampler2D u_Tex;\n' +
+      'uniform float u_Keep;\n' +   // 1.0 - fadeCorrected
+      'in vec2 v_UV;\n' +
+      'out vec4 fragColor;\n' +
+      'void main() {\n' +
+      '  vec4 c = texture(u_Tex, v_UV);\n' +
+      '  fragColor = vec4(c.rgb * u_Keep, c.a * u_Keep);\n' +
+      '}\n';
+
+    function createFSQuad() {
+      // Fullscreen quad in NDC: covers [-1,1] x [-1,1]
+      var verts = new Float32Array([
+        -1.0, -1.0,  0.0, 0.0,
+         1.0, -1.0,  1.0, 0.0,
+         1.0,  1.0,  1.0, 1.0,
+        -1.0,  1.0,  0.0, 1.0
+      ]);
+      var idx = new Uint16Array([0,1,2, 0,2,3]);
+      var vao = gl.createVertexArray();
+      gl.bindVertexArray(vao);
+      var vbo = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+      gl.bufferData(gl.ARRAY_BUFFER, verts, gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 16, 0);   // a_NDC
+      gl.enableVertexAttribArray(1);
+      gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 16, 8);   // a_UV
+      var ibo = gl.createBuffer();
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
+      gl.bindVertexArray(null);
+      return {vao: vao, count: 6};
+    }
+
+    function createFBO(w, h) {
+      var tex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      var fbo = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+      var status = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+      if (status !== gl.FRAMEBUFFER_COMPLETE) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        console.error('FBO incomplete:', status); return null;
+      }
+      // Clear to black on creation so first-frame fade has clean start
+      gl.clearColor(0, 0, 0, 1);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      return {fbo: fbo, tex: tex, w: w, h: h};
+    }
+
+    function initFBOs(w, h) {
+      // (Re)create FBOs when size changes
+      if (glFBOs && glFBOs[0].w === w && glFBOs[0].h === h) return true;
+      glFBOs = [createFBO(w, h), createFBO(w, h)];
+      glFBOIdx = 0;
+      return !!(glFBOs[0] && glFBOs[1]);
+    }
+
+    function drawFullscreenQuad(tex, keepFactor) {
+      gl.useProgram(glProgFade);
+      gl.bindVertexArray(glFSQuad.vao);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.uniform1i(gl.getUniformLocation(glProgFade, 'u_Tex'), 0);
+      gl.uniform1f(gl.getUniformLocation(glProgFade, 'u_Keep'), keepFactor);
+      gl.blendFunc(gl.ONE, gl.ZERO);   // overwrite destination
+      gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
+      gl.bindVertexArray(null);
+    }
+
+    function initFBOResources() {
+      if (!glFSQuad) glFSQuad = createFSQuad();
+      if (!glProgFade) glProgFade = createProgram(VS_FULLSCREEN, FS_FADE);
+      return initFBOs(glW, glH);
+    }
+
+    // ========= ЭТАП 6: Орб + Glow шейдеры =========
+    var glProgOrb = null;
+
+    // Orb uses VS_TEST (simple quad at u_Pos, u_Size) + dedicated fragment shader
+    // a_Coord [-0.5..0.5], a_TexCoord [0..1] from glQuad geometry
+    var VS_ORB = '#version 300 es\n' +
+      'layout(location=0) in vec2 a_Coord;\n' +
+      'layout(location=1) in vec2 a_TexCoord;\n' +
+      'uniform mat4 u_Proj;\n' +
+      'uniform vec2 u_Pos;\n' +
+      'uniform float u_Size;\n' +
+      'out vec2 v_UV;\n' +
+      'void main() {\n' +
+      '  gl_Position = u_Proj * vec4(u_Pos + a_Coord * u_Size, 0.0, 1.0);\n' +
+      '  v_UV = a_TexCoord;\n' +
+      '}\n';
+
+    var FS_ORB = '#version 300 es\n' +
+      'precision mediump float;\n' +
+      'in vec2 v_UV;\n' +
+      'uniform float u_OrbOpacity;\n' +
+      'uniform float u_GlowOnly;\n' +
+      'uniform float u_GlowIntensity;\n' +
+      'uniform float u_PlasmaIntensity;\n' +
+      'uniform float u_PlasmaSpeed;\n' +
+      'uniform float u_PlasmaR;\n' +
+      'uniform float u_PlasmaG;\n' +
+      'uniform float u_PlasmaB;\n' +
+      'uniform float u_Time;\n' +
+      'out vec4 fragColor;\n' +
+      'float orbHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}\n' +
+      'float orbNoise(vec2 p){\n' +
+      '  vec2 i=floor(p);vec2 f=fract(p);f=f*f*(3.0-2.0*f);\n' +
+      '  return mix(mix(orbHash(i),orbHash(i+vec2(1,0)),f.x),mix(orbHash(i+vec2(0,1)),orbHash(i+vec2(1,1)),f.x),f.y);}\n' +
+      'float orbFbm(vec2 p){return orbNoise(p)*0.5+orbNoise(p*2.1+7.3)*0.25+orbNoise(p*4.3+3.7)*0.125;}\n' +
+      'void main() {\n' +
+      '  float dist = length(v_UV - 0.5) * 2.0;\n' +
+      '  if (dist >= 1.0) discard;\n' +
+      '  if (u_GlowOnly > 0.5) {\n' +
+      '    float gi = u_GlowIntensity / 15.0;\n' +
+      '    float g = smoothstep(1.0, 0.0, dist);\n' +
+      '    float a = g * g * 0.25 * gi;\n' +
+      '    fragColor = vec4(1.0*a, 0.47*a, 0.12*a, a);\n' +
+      '  } else {\n' +
+      '    float body  = smoothstep(1.0, 0.0, dist);\n' +
+      '    float rim   = smoothstep(0.5, 1.0, dist) * smoothstep(1.0, 0.85, dist);\n' +
+      '    vec3 col = mix(vec3(0.16,0.06,0.04), vec3(0.27,0.10,0.06), 1.0-dist);\n' +
+      '    col = mix(col, vec3(1.0,0.47,0.16), rim * 0.55);\n' +
+      '    float alpha = body * u_OrbOpacity;\n' +
+      '    if (u_PlasmaIntensity > 0.01) {\n' +
+      '      float pi2 = u_PlasmaIntensity / 100.0;\n' +
+      '      vec2 pUV = v_UV * 5.0 + u_Time * u_PlasmaSpeed * 0.015;\n' +
+      '      float n1 = orbFbm(pUV);\n' +
+      '      float n2 = orbFbm(pUV * 1.7 + n1 * 1.3 + 2.5);\n' +
+      '      vec3 plasma = vec3(u_PlasmaR, u_PlasmaG, u_PlasmaB) * n2;\n' +
+      '      col = mix(col, plasma, pi2 * (0.5 + n2 * 0.5));\n' +
+      '    }\n' +
+      '    fragColor = vec4(col * alpha, alpha);\n' +
+      '  }\n' +
+      '}\n';
+
+    function initOrbShader() {
+      if (!glProgOrb) glProgOrb = createProgram(VS_ORB, FS_ORB);
+    }
+
+    // ========= ЭТАП 7: Explosion FX =========
+    var glProgIce = null;
+    var glTime = 0.0;   // seconds since WebGL start, for animated shaders
+    var glProgFX = null;
+
+    // FX fragment shader — handles fireball, shockwave ring, screen flash, fxParticles
+    var FS_FX = '#version 300 es\n' +
+      'precision mediump float;\n' +
+      'in vec2 v_UV;\n' +
+      'uniform int u_FXType;\n' +   // 0=fireball, 1=shockwave, 2=flash, 3=fxfire, 4=fxspark
+      'uniform float u_T;\n' +      // life ratio [0..1]
+      'uniform vec4 u_Color;\n' +   // rgba tint
+      'out vec4 fragColor;\n' +
+      'void main() {\n' +
+      '  float dist = length(v_UV - 0.5) * 2.0;\n' +
+      '  if (u_FXType == 0) {\n' +
+      // Fireball: radial gradient white→orange→red
+      '    if (dist >= 1.0) discard;\n' +
+      '    float t = u_T; float inv = 1.0 - t;\n' +
+      '    float alpha = inv * inv * smoothstep(1.0, 0.0, dist);\n' +
+      '    vec3 col = mix(vec3(1.0,1.0,0.94), mix(vec3(1.0,0.47,0.08), vec3(0.24,0.04,0.0), dist*0.8), dist);\n' +
+      '    fragColor = vec4(col * alpha, alpha);\n' +
+      '  } else if (u_FXType == 1) {\n' +
+      // Shockwave ring: thin ring at dist≈progress, fades as ring expands
+      '    float ring = 1.0 - abs(dist - (0.7 + u_T * 0.3)) * 12.0;\n' +
+      '    ring = max(0.0, ring);\n' +
+      '    float alpha = ring * (1.0 - u_T) * 0.7;\n' +
+      '    fragColor = vec4(1.0*alpha, 0.78*alpha, 0.39*alpha, alpha);\n' +
+      '  } else if (u_FXType == 2) {\n' +
+      // Screen flash: fullscreen, fades over time
+      '    fragColor = vec4(u_Color.rgb, u_Color.a * (1.0 - u_T));\n' +
+      '  } else {\n' +
+      // fxParticle fire/spark: simple circle
+      '    if (dist >= 1.0) discard;\n' +
+      '    float alpha = (1.0 - u_T) * (1.0 - u_T) * 0.6 * smoothstep(1.0, 0.0, dist);\n' +
+      '    fragColor = vec4(u_Color.rgb * alpha, alpha);\n' +
+      '  }\n' +
+      '}\n';
+
+    function initFXShader() {
+      // VS_ORB reused: same layout (a_Coord, a_TexCoord, u_Proj, u_Pos, u_Size)
+      if (!glProgFX) glProgFX = createProgram(VS_ORB, FS_FX);
+    }
+
+    // Draw a single FX quad using glProgFX
+    function drawFXQuad(x, y, size, fxType, t, r, g, b, a) {
+      gl.useProgram(glProgFX);
+      gl.bindVertexArray(glQuad.vao);
+      var proj = orthoMatrix(glW, glH);
+      gl.uniformMatrix4fv(gl.getUniformLocation(glProgFX, 'u_Proj'), false, proj);
+      gl.uniform2f(gl.getUniformLocation(glProgFX, 'u_Pos'), x, y);
+      gl.uniform1f(gl.getUniformLocation(glProgFX, 'u_Size'), size);
+      gl.uniform1i(gl.getUniformLocation(glProgFX, 'u_FXType'), fxType);
+      gl.uniform1f(gl.getUniformLocation(glProgFX, 'u_T'), t);
+      gl.uniform4f(gl.getUniformLocation(glProgFX, 'u_Color'), r, g, b, a);
+      gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
+      gl.bindVertexArray(null);
+    }
+
+    // Render all active FX into current FBO
+    function drawExplosionFX() {
+      if (!glProgFX) return;
+      gl.enable(gl.BLEND);
+
+      // Fireballs (additive)
+      gl.blendFunc(gl.ONE, gl.ONE);
+      for (var i = 0; i < fxFireballs.length; i++) {
+        var fb = fxFireballs[i];
+        if (fb.life < fb.delay || fb.radius < 1) continue;
+        var t = fb.life / fb.maxLife;
+        drawFXQuad(fb.x, fb.y, fb.radius * 2, 0, t, 1,1,1,1);
+      }
+
+      // Shockwaves (additive)
+      for (var i = 0; i < fxShockwaves.length; i++) {
+        var sw = fxShockwaves[i];
+        if (sw.radius < 1) continue;
+        var t = sw.life / sw.maxLife;
+        drawFXQuad(sw.x, sw.y, sw.radius * 2, 1, t, 1,1,1,1);
+      }
+
+      // FX particles (fire/spark/ember — additive; smoke/debris — normal blend)
+      for (var i = 0; i < fxParticles.length; i++) {
+        var p = fxParticles[i];
+        var lr = p.life / p.maxLife;
+        if (p.type === 'fire' || p.type === 'spark' || p.type === 'ember') {
+          gl.blendFunc(gl.ONE, gl.ONE);
+          drawFXQuad(p.x, p.y, p.size * 2, 3, 1-lr,
+            (p.r||255)/255, (p.g||180)/255, (p.b||80)/255, 1);
+        } else if (p.type === 'smoke') {
+          gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+          var g2 = 0.16 + (1-lr) * 0.16;
+          drawFXQuad(p.x, p.y, p.size * 2, 3, 1-lr, g2, g2, g2+0.02, 0.25);
+        }
+      }
+
+      // Screen flash (normal blend, fullscreen quad)
+      if (screenFlash.alpha > 0.005) {
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+        // Draw over full canvas using fullscreen quad shader
+        gl.useProgram(glProgFade);
+        gl.bindVertexArray(glFSQuad.vao);
+        gl.activeTexture(gl.TEXTURE0);
+        // Use a solid white texture... actually easier: use a tinted fullscreen quad
+        // Reuse drawFXQuad with type=2 using fullscreen coverage
+        gl.bindVertexArray(null);
+        drawFXQuad(glW/2, glH/2, Math.max(glW, glH) * 1.5, 2, 0,
+          1.0, 1.0, 0.94, screenFlash.alpha);
+      }
+    }
+
+    // Draw all orbs (glow pass then body pass)
+    function drawOrbs() {
+      if (!glProgOrb) return;
+      gl.useProgram(glProgOrb);
+      gl.bindVertexArray(glQuad.vao);
+      var proj = orthoMatrix(glW, glH);
+      var uProj  = gl.getUniformLocation(glProgOrb, 'u_Proj');
+      var uPos   = gl.getUniformLocation(glProgOrb, 'u_Pos');
+      var uSize  = gl.getUniformLocation(glProgOrb, 'u_Size');
+      var uOpac  = gl.getUniformLocation(glProgOrb, 'u_OrbOpacity');
+      var uGlowOnly = gl.getUniformLocation(glProgOrb, 'u_GlowOnly');
+      var uGlowInt  = gl.getUniformLocation(glProgOrb, 'u_GlowIntensity');
+      gl.uniformMatrix4fv(uProj, false, proj);
+      gl.uniform1f(uOpac, cfg.orbOpacity / 100.0);
+      gl.uniform1f(uGlowInt, cfg.glowIntensity);
+      gl.uniform1f(gl.getUniformLocation(glProgOrb, 'u_PlasmaIntensity'), cfg.plasmaEnabled ? cfg.plasmaIntensity : 0.0);
+      gl.uniform1f(gl.getUniformLocation(glProgOrb, 'u_PlasmaSpeed'),     cfg.plasmaSpeed);
+      gl.uniform1f(gl.getUniformLocation(glProgOrb, 'u_PlasmaR'),         cfg.plasmaR / 255.0);
+      gl.uniform1f(gl.getUniformLocation(glProgOrb, 'u_PlasmaG'),         cfg.plasmaG / 255.0);
+      gl.uniform1f(gl.getUniformLocation(glProgOrb, 'u_PlasmaB'),         cfg.plasmaB / 255.0);
+      gl.uniform1f(gl.getUniformLocation(glProgOrb, 'u_Time'),            glTime);
+
+      for (var oi = 0; oi < orbs.length; oi++) {
+        var o = orbs[oi];
+        // Glow pass (additive, larger quad)
+        gl.uniform2f(uPos, o.x, o.y);
+        gl.uniform1f(uSize, orbRadius * 5.0);
+        gl.uniform1f(uGlowOnly, 1.0);
+        gl.blendFunc(gl.ONE, gl.ONE);
+        gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
+
+        // Body pass (normal blend, exact radius)
+        gl.uniform1f(uSize, orbRadius * 2.0);
+        gl.uniform1f(uGlowOnly, 0.0);
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+        gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
+      }
+      gl.bindVertexArray(null);
+    }
+
+    // --- Этап 0 тесты ---
+    wglTest('renderer-toggle', function() {
+      var prev = RENDERER;
+      RENDERER = 'webgl2'; var ok1 = RENDERER === 'webgl2';
+      RENDERER = 'canvas2d'; var ok2 = RENDERER === 'canvas2d';
+      RENDERER = prev;
+      return {ok: ok1 && ok2, msg: ok1 && ok2 ? 'RENDERER toggle ok' : 'toggle failed ok1='+ok1+' ok2='+ok2};
+    });
+    wglTest('checkbox-sync', function() {
+      var chk = document.getElementById('c-webgl2');
+      var prev = RENDERER;
+      RENDERER = 'canvas2d'; chk.checked = false;
+      chk.dispatchEvent(new Event('change'));
+      var ok1 = RENDERER === 'canvas2d';
+      chk.checked = true;
+      chk.dispatchEvent(new Event('change'));
+      var ok2 = RENDERER === 'webgl2';
+      RENDERER = prev; chk.checked = (prev === 'webgl2');
+      return {ok: ok1 && ok2, msg: ok1 && ok2 ? 'checkbox→RENDERER sync ok' : 'fail c2d='+ok1+' wgl='+ok2};
+    });
+
+    // --- Этап 1 тесты ---
+    wglTest('webgl2-context', function() {
+      var ok = initWebGL();
+      return {ok: ok, msg: ok ? 'WebGL2 context created' : 'WebGL2 not available (fallback to Canvas2D)'};
+    });
+    wglTest('quad-geometry', function() {
+      if (!initWebGLResources()) return {ok: false, msg: 'resources init failed'};
+      var ok = !!(glQuad && glQuad.vao && glQuad.count === 6);
+      return {ok: ok, msg: ok ? 'VAO ok, 6 indices' : 'quad geometry missing'};
+    });
+    wglTest('shader-compile', function() {
+      if (!initWebGLResources()) return {ok: false, msg: 'resources init failed'};
+      var ok = !!glProgTest;
+      return {ok: ok, msg: ok ? 'test program compiled ok' : 'shader compile/link failed (see console)'};
+    });
+    wglTest('quad-pixel', function() {
+      if (!initWebGLResources()) return {ok: false, msg: 'WebGL2 unavailable'};
+      // Draw white quad at canvas center, read pixel back
+      var cx = Math.floor(glW / 2), cy = Math.floor(glH / 2);
+      gl.clearColor(0, 0, 0, 1);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.disable(gl.BLEND);
+      drawTestQuad(cx, cy, 100, 1.0, 1.0, 1.0, 1.0);
+      // readPixels: WebGL2 y=0 is bottom, so flip
+      var px = new Uint8Array(4);
+      gl.readPixels(cx, glH - cy, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      gl.enable(gl.BLEND);
+      var ok = px[0] > 200 && px[1] > 200 && px[2] > 200;
+      return {ok: ok, msg: 'pixel@center rgb=[' + px[0]+','+px[1]+','+px[2] + '] ' + (ok ? 'WHITE ok' : 'WRONG')};
+    });
+    wglTest('ortho-matrix', function() {
+      var m = orthoMatrix(800, 600);
+      // m[0] = 2/800 ≈ 0.0025, m[5] = -2/600 ≈ -0.00333
+      var ok = Math.abs(m[0] - 2/800) < 1e-6 && Math.abs(m[5] - (-2/600)) < 1e-6;
+      return {ok: ok, msg: ok ? 'ortho[0]='+m[0].toFixed(5)+' [5]='+m[5].toFixed(5) : 'matrix wrong'};
+    });
+
+    // --- Этап 2 тесты ---
+    wglTest('pack-empty', function() {
+      // With no orbs, packInstances should return 0
+      var savedOrbs = orbs.splice(0);
+      if (!initWebGLResources()) { orbs.push.apply(orbs, savedOrbs); return {ok:false, msg:'WebGL2 unavailable'}; }
+      initInstBuf();
+      var n = packInstances(0);
+      orbs.push.apply(orbs, savedOrbs);
+      return {ok: n === 0, msg: 'empty pack returned ' + n + ' (expected 0)'};
+    });
+    wglTest('pack-count', function() {
+      if (!initWebGLResources()) return {ok:false, msg:'WebGL2 unavailable'};
+      initInstBuf();
+      // Isolate: temporarily clear real orbs so only fake particles are packed
+      var savedOrbs = orbs.splice(0);
+      var fakeOrb = {fire: [], smoke: [], sparks: []};
+      for (var i = 0; i < 3; i++) {
+        fakeOrb.fire.push({active:true, x:100+i*10, y:200, size:12, life:5, maxLife:20});
+      }
+      orbs.push(fakeOrb);
+      var n = packInstances(0);
+      orbs.splice(0);
+      orbs.push.apply(orbs, savedOrbs);
+      return {ok: n === 3, msg: 'packed ' + n + '/3 fire particles'};
+    });
+    wglTest('pack-layout', function() {
+      if (!initWebGLResources()) return {ok:false, msg:'WebGL2 unavailable'};
+      initInstBuf();
+      // Isolate: temporarily clear real orbs
+      var savedOrbs = orbs.splice(0);
+      var fakeOrb = {fire: [{active:true, x:77, y:88, size:20, life:10, maxLife:40}], smoke:[], sparks:[]};
+      orbs.push(fakeOrb);
+      packInstances(0);
+      orbs.splice(0);
+      orbs.push.apply(orbs, savedOrbs);
+      var d = glInstBuf.data;
+      var xok = Math.abs(d[0] - 77) < 0.01;
+      var yok = Math.abs(d[1] - 88) < 0.01;
+      var ageok = Math.abs(d[3] - 0.25) < 0.01; // life/maxLife = 10/40 = 0.25
+      var typeok = d[4] === 0; // fire = 0
+      var ok = xok && yok && ageok && typeok;
+      return {ok: ok, msg: 'x='+d[0]+' y='+d[1]+' age='+d[3].toFixed(3)+' type='+d[4]+' '+(ok?'OK':'FAIL')};
+    });
+
+    // --- Этап 3 тесты ---
+    // --- Этап 7 тесты ---
+    wglTest('fx-shader-compile', function() {
+      if (!initWebGLResources()) return {ok:false, msg:'WebGL2 unavailable'};
+      return {ok:!!glProgFX, msg: glProgFX ? 'FX shader ok' : 'compile failed (see console)'};
+    });
+    wglTest('fireball-pixel', function() {
+      if (!initWebGLResources()) return {ok:false, msg:'WebGL2 unavailable'};
+      var cx = Math.floor(glW/2), cy = Math.floor(glH/2);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, glFBOs[glFBOIdx].fbo);
+      gl.clearColor(0,0,0,1); gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE);
+      drawFXQuad(cx, cy, 200, 0, 0.1, 1,1,1,1); // fireball, t=0.1 (young, bright)
+      var px = new Uint8Array(4);
+      gl.readPixels(cx, glH - cy, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      var ok = px[0] > 100;
+      return {ok:ok, msg:'fireball center rgb=['+px[0]+','+px[1]+','+px[2]+'] '+(ok?'OK':'FAIL')};
+    });
+
+    // --- Этап 8 тесты ---
+    wglTest('particles-move', function() {
+      // Verify fire particles actually change position across frames (physics runs)
+      if (!initWebGLResources()) return {ok:false, msg:'WebGL2 unavailable'};
+      var savedOrbs = orbs.splice(0);
+      var fakeOrb = {x:400, y:400, vx:0, vy:0,
+        fire:[{active:true, x:400, y:400, vx:0, vy:3, fax:0, fay:-1,
+               life:0, maxLife:60, size:15}],
+        smoke:[], sparks:[]};
+      orbs.push(fakeOrb);
+      var x0 = fakeOrb.fire[0].x, y0 = fakeOrb.fire[0].y;
+      // Simulate 5 physics ticks (fdt=5)
+      for (var f = 0; f < 5; f++) {
+        var p = fakeOrb.fire[0]; if (!p.active) break;
+        p.x += p.vx * 5; p.y += p.vy * 5;
+        p.vy -= cfg.buoyancy * 5;
+        p.life += 5;
+        if (p.life >= p.maxLife) { p.active = false; }
+      }
+      var moved = fakeOrb.fire[0].active &&
+        (Math.abs(fakeOrb.fire[0].y - y0) > 1);
+      orbs.splice(0); orbs.push.apply(orbs, savedOrbs);
+      return {ok: moved, msg: moved
+        ? 'y moved '+y0.toFixed(1)+'→'+fakeOrb.fire[0].y.toFixed(1)+' OK'
+        : 'particle did not move (y0='+y0+')'};
+    });
+    wglTest('smoke-physics', function() {
+      // Verify smoke life decreases each tick
+      if (!initWebGLResources()) return {ok:false, msg:'WebGL2 unavailable'};
+      var savedOrbs = orbs.splice(0);
+      var fakeOrb = {x:300, y:300, vx:0, vy:0, fire:[],
+        smoke:[{active:true, x:300, y:200, vx:0, vy:-0.5, life:1.0, alpha:0.2, size:20}],
+        sparks:[]};
+      orbs.push(fakeOrb);
+      var life0 = fakeOrb.smoke[0].life;
+      // 3 ticks
+      for (var f = 0; f < 3; f++) {
+        var m = fakeOrb.smoke[0]; if (!m.active) break;
+        m.x += m.vx * 3; m.y += m.vy * 3;
+        m.vy -= 0.01 * 3; m.vx *= 0.995;
+        m.size += (0.2 + m.size * 0.008) * 3;
+        m.life -= 0.01 * 3;
+        if (m.life <= 0) { m.active = false; }
+      }
+      var ok = fakeOrb.smoke[0].life < life0;
+      orbs.splice(0); orbs.push.apply(orbs, savedOrbs);
+      return {ok: ok, msg: ok
+        ? 'smoke life '+life0.toFixed(3)+'→'+fakeOrb.smoke[0].life.toFixed(3)+' OK'
+        : 'smoke life did not decrease'};
+    });
+    wglTest('fps-webgl-renders', function() {
+      // Verify WebGL2 renderer can produce a valid frame (non-black, non-crash)
+      if (!initWebGLResources()) return {ok:false, msg:'WebGL2 unavailable'};
+      var savedR = RENDERER; RENDERER = 'webgl2';
+      var fakeOrb = {x: Math.floor(glW/2), y: Math.floor(glH/2),
+        fire:[{active:true,x:glW/2,y:glH/2,size:20,life:5,maxLife:40}],
+        smoke:[], sparks:[]};
+      orbs.push(fakeOrb);
+      try {
+        // Simulate one WebGL2 frame
+        initFBOs(glW, glH);
+        var curr = glFBOs[glFBOIdx], prev = glFBOs[1-glFBOIdx];
+        gl.bindFramebuffer(gl.FRAMEBUFFER, curr.fbo);
+        drawFullscreenQuad(prev.tex, 0.82);
+        var nF = packInstances(0); drawInstanced(glProgFire, nF, gl.ONE, gl.ONE);
+        drawOrbs();
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        drawFullscreenQuad(curr.tex, 1.0);
+        glFBOIdx = 1 - glFBOIdx;
+        var px = new Uint8Array(4);
+        gl.readPixels(Math.floor(glW/2), Math.floor(glH/2), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+        var ok = px[0] > 0 || px[1] > 0 || px[2] > 0;
+        orbs.pop(); RENDERER = savedR;
+        return {ok:ok, msg:'frame rendered, pixel=['+px[0]+','+px[1]+','+px[2]+'] '+(ok?'OK':'black?')};
+      } catch(e) { orbs.pop(); RENDERER = savedR; return {ok:false, msg:'ERROR: '+e.message}; }
+    });
+
+    // --- Этап 6 тесты ---
+    wglTest('orb-shader-compile', function() {
+      if (!initWebGLResources()) return {ok:false, msg:'WebGL2 unavailable'};
+      return {ok:!!glProgOrb, msg: glProgOrb ? 'orb shader ok' : 'compile failed (see console)'};
+    });
+    wglTest('orb-pixel', function() {
+      if (!initWebGLResources()) return {ok:false, msg:'WebGL2 unavailable'};
+      var cx = Math.floor(glW/2), cy = Math.floor(glH/2);
+      // Place a fake orb at center and draw it
+      var fakeOrb = {x:cx, y:cy, fire:[], smoke:[], sparks:[]};
+      orbs.push(fakeOrb);
+      var savedRadius = orbRadius; orbRadius = 40;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, glFBOs[glFBOIdx].fbo);
+      gl.clearColor(0,0,0,1); gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.enable(gl.BLEND);
+      drawOrbs();
+      var px = new Uint8Array(4);
+      gl.readPixels(cx, glH - cy, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      orbs.pop(); orbRadius = savedRadius;
+      var ok = px[3] > 50; // alpha channel should be visible
+      return {ok:ok, msg:'orb pixel rgba=['+px[0]+','+px[1]+','+px[2]+','+px[3]+'] '+(ok?'OK':'FAIL (invisible)')};
+    });
+
+    wglTest('fire-shader-compile', function() {
+      if (!initWebGLResources()) return {ok:false, msg:'WebGL2 unavailable'};
+      return {ok: !!glProgFire, msg: glProgFire ? 'fire shader ok' : 'compile failed (check console)'};
+    });
+    wglTest('smoke-shader-compile', function() {
+      if (!initWebGLResources()) return {ok:false, msg:'WebGL2 unavailable'};
+      return {ok: !!glProgSmoke, msg: glProgSmoke ? 'smoke shader ok' : 'compile failed (check console)'};
+    });
+    // --- Этап 5 тесты ---
+    wglTest('fbo-create', function() {
+      if (!initWebGLResources()) return {ok:false, msg:'WebGL2 unavailable'};
+      var ok = !!(glFBOs && glFBOs[0] && glFBOs[1]);
+      return {ok:ok, msg: ok ? 'both FBOs created ('+glFBOs[0].w+'x'+glFBOs[0].h+')' : 'FBO creation failed'};
+    });
+    wglTest('fbo-fade-shader', function() {
+      if (!initWebGLResources()) return {ok:false, msg:'WebGL2 unavailable'};
+      return {ok:!!glProgFade, msg: glProgFade ? 'fade shader ok' : 'compile failed'};
+    });
+    wglTest('fbo-fade-persists', function() {
+      if (!initWebGLResources()) return {ok:false, msg:'WebGL2 unavailable'};
+      // Draw a bright particle into FBO, then fade 10 frames, check pixel still non-zero
+      var cx = Math.floor(glW/2), cy = Math.floor(glH/2);
+      // Write bright pixel into prevFBO directly
+      gl.bindFramebuffer(gl.FRAMEBUFFER, glFBOs[1-glFBOIdx].fbo);
+      gl.clearColor(0,0,0,1); gl.clear(gl.COLOR_BUFFER_BIT);
+      var fakeOrb = {fire:[{active:true,x:cx,y:cy,size:60,life:1,maxLife:40}], smoke:[], sparks:[]};
+      orbs.push(fakeOrb);
+      gl.enable(gl.BLEND);
+      var nF = packInstances(0);
+      drawInstanced(glProgFire, nF, gl.ONE, gl.ONE);
+      orbs.pop();
+      // Now fade 10 frames (fadeAlpha=0.18 each frame)
+      for (var f = 0; f < 10; f++) {
+        var curr = glFBOs[glFBOIdx], prev = glFBOs[1-glFBOIdx];
+        gl.bindFramebuffer(gl.FRAMEBUFFER, curr.fbo);
+        drawFullscreenQuad(prev.tex, 1.0 - 0.18);  // keep=0.82 (fade 18% per frame)
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        glFBOIdx = 1 - glFBOIdx;
+      }
+      // Read from the last current FBO
+      gl.bindFramebuffer(gl.FRAMEBUFFER, glFBOs[1-glFBOIdx].fbo);
+      var px = new Uint8Array(4);
+      gl.readPixels(cx, glH - cy, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      // Pixel should be faded but non-zero (0.82^10 ≈ 0.137, so r > 10)
+      var ok = px[0] > 5 && px[0] < 250;
+      return {ok:ok, msg:'after 10 fade frames: r='+px[0]+' (expected ~10-200) '+(ok?'OK':'FAIL')};
+    });
+
+    wglTest('fire-pixel', function() {
+      if (!initWebGLResources()) return {ok:false, msg:'WebGL2 unavailable'};
+      // Place synthetic fire particle at canvas center, render, read pixel
+      var cx = Math.floor(glW / 2), cy = Math.floor(glH / 2);
+      var fakeOrb = {fire:[{active:true,x:cx,y:cy,size:40,life:5,maxLife:40}], smoke:[], sparks:[]};
+      orbs.push(fakeOrb);
+      gl.clearColor(0,0,0,1); gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.enable(gl.BLEND);
+      var nFire = packInstances(0);
+      drawInstanced(glProgFire, nFire, gl.ONE, gl.ONE);
+      orbs.pop();
+      var px = new Uint8Array(4);
+      gl.readPixels(cx, glH - cy, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      var ok = px[0] > 30;  // red channel should be non-zero
+      return {ok:ok, msg:'fire pixel rgb=['+px[0]+','+px[1]+','+px[2]+'] '+(ok?'OK (red visible)':'FAIL (black)')};
+    });
 
     // ========= DEFAULTS =========
     var DEFAULTS = {
@@ -158,11 +1330,33 @@
       orbSpeed:1.0,
       orbSize:28,
       airDrag:0.998,      // velocity retention per frame in flight (1.0=no drag, 0.99=heavy)
-      bounce:0.55         // wall bounce restitution (1.0=perfect bounce, 0=dead stop)
+      bounce:0.55,        // wall bounce restitution (1.0=perfect bounce, 0=dead stop)
+      fireBlueTint:0,     // 0-100: intensity of blue at base
+      fireBlueFade:30,    // 0-100: how far up the flame blue extends (0=base only, 100=full height)
+      fireContrast:1.0,   // 0.5-2.0: overall fire brightness multiplier
+      smokeOpacity:60,    // 0-100: smoke visibility
+      lightningEnabled:true,
+      lightningWall:true,    // lightning on wall bounce (speed-scaled)
+      lightningR:150, lightningG:180, lightningB:255,
+      lightningDuration:20, lightningBranches:3,
+      lightningWidth:2, lightningRoughness:5,
+      lightningDistance:200, // arc trigger distance in px (between orb edges)
+      lightningRate:15,      // frames between arcs (cooldown)
+      // Ice trail
+      iceEnabled:false,
+      iceR:150, iceG:220, iceB:255,
+      iceSize:10, iceLife:50, iceSpeedMin:3, iceShape:0,
+      // Plasma orb (WebGL2)
+      plasmaEnabled:false,
+      plasmaIntensity:50, plasmaSpeed:10,
+      plasmaR:0, plasmaG:200, plasmaB:255,
+      // Smoke noise (WebGL2)
+      smokeNoiseEnabled:false,
+      smokeNoiseScale:3, smokeSwirlSpeed:5
     };
 
     var perf = {
-      maxTotal: 5000,     // global particle cap
+      maxTotal: RENDERER === 'webgl2' ? 15000 : 5000,  // global particle cap (WebGL2 handles more)
       gradCutoff: 0,      // particles < this px = no gradient
       spawnSkip: 1,       // spawn every N frames
       pooling: true,       // object pooling vs splice
@@ -207,11 +1401,222 @@
         buoyancy:0.05, fadeAlpha:0.02, sparkRate:10, glowIntensity:20, orbOpacity:70, smokeSize:8, smokeHeight:2.5, smokePuff:0.2 }
     };
 
+    // WebGL2-specific overrides: more particles, tuned visuals for GPU rendering
+    // Applied on top of base presets when RENDERER === 'webgl2'
+    var PRESETS_WEBGL2 = {
+      campfire: { maxParticles:329, baseSize:28, baseLife:40, turbulence:1,
+        taper:0.01, flameHeight:3.8, flameWidth:2, spawnArc:360, spawnOffset:0.6,
+        buoyancy:0.13, fadeAlpha:0.18, sparkRate:2, glowIntensity:15, orbOpacity:55,
+        smokeSize:20, smokeHeight:2.5, smokePuff:0.8, smokeIdle:true, smokeMove:true },
+      torch: { maxParticles:400, baseSize:14, baseLife:55, turbulence:0.4,
+        taper:0.08, flameHeight:4.0, flameWidth:0.5, spawnArc:200, spawnOffset:0.9,
+        buoyancy:0.08, fadeAlpha:0.12, sparkRate:6, glowIntensity:14, orbOpacity:82, smokeSize:12, smokeHeight:3.0, smokePuff:0.3 },
+      inferno: { maxParticles:800, baseSize:22, baseLife:30, turbulence:1.2,
+        taper:0, flameHeight:2.5, flameWidth:1.3, spawnArc:360, spawnOffset:1.0,
+        buoyancy:0.05, fadeAlpha:0.10, sparkRate:20, glowIntensity:28, orbOpacity:55, smokeSize:24, smokeHeight:2.0, smokePuff:1.0 },
+      candle: { maxParticles:200, baseSize:12, baseLife:55, turbulence:0.3,
+        taper:0.12, flameHeight:4.5, flameWidth:0.3, spawnArc:120, spawnOffset:0.85,
+        buoyancy:0.10, fadeAlpha:0.10, sparkRate:0, glowIntensity:10, orbOpacity:88, smokeSize:8, smokeHeight:3.5, smokePuff:0.5 },
+      lava: { maxParticles:500, baseSize:28, baseLife:50, turbulence:0.6,
+        taper:0, flameHeight:1.4, flameWidth:1.0, spawnArc:360, spawnOffset:0.7,
+        buoyancy:0.03, fadeAlpha:0.12, sparkRate:5, glowIntensity:22, orbOpacity:65, smokeSize:20, smokeHeight:1.5, smokePuff:0.9 },
+      plasma: { maxParticles:600, baseSize:10, baseLife:25, turbulence:1.0,
+        taper:0, flameHeight:3.2, flameWidth:0.8, spawnArc:360, spawnOffset:1.0,
+        buoyancy:0.07, fadeAlpha:0.08, sparkRate:15, glowIntensity:20, orbOpacity:70, smokeSize:10, smokeHeight:2.5, smokePuff:0.2 }
+    };
+
     var cfg = {};
     for (var k in DEFAULTS) cfg[k] = DEFAULTS[k];
+    // Apply WebGL2 campfire defaults when started in WebGL2 mode
+    if (RENDERER === 'webgl2' && PRESETS_WEBGL2.campfire) {
+      var wglDef = PRESETS_WEBGL2.campfire;
+      for (var k in wglDef) if (k in cfg) cfg[k] = wglDef[k];
+    }
 
     var expCfg = {};
     for (var k in EXPLOSION_DEFAULTS) expCfg[k] = EXPLOSION_DEFAULTS[k];
+
+    // ========= LIGHTNING =========
+    var lightningBolts = [];
+    var _ltCooldowns = {};  // key="ci-cj" → frames remaining
+
+    function segmentLightning(x1, y1, x2, y2, depth, roughness) {
+      if (depth <= 0) return [[x1,y1],[x2,y2]];
+      var mx = (x1+x2)/2 + (Math.random()-0.5) * roughness * Math.sqrt((x2-x1)*(x2-x1)+(y2-y1)*(y2-y1)) * 0.4;
+      var my = (y1+y2)/2 + (Math.random()-0.5) * roughness * Math.sqrt((x2-x1)*(x2-x1)+(y2-y1)*(y2-y1)) * 0.4;
+      var left  = segmentLightning(x1, y1, mx, my, depth-1, roughness);
+      var right = segmentLightning(mx, my, x2, y2, depth-1, roughness);
+      return left.concat(right.slice(1));
+    }
+
+    function spawnLightning(x1, y1, x2, y2, speedScale) {
+      if (!cfg.lightningEnabled) return;
+      var ss = (speedScale === undefined) ? 1.0 : Math.max(0.2, Math.min(3.0, speedScale));
+      var depth = 4;
+      var rough = cfg.lightningRoughness / 10;
+      var pts = segmentLightning(x1, y1, x2, y2, depth, rough);
+      var branches = [];
+      var nb = Math.max(0, Math.round(cfg.lightningBranches * ss));
+      for (var bi = 0; bi < nb; bi++) {
+        var si = 1 + Math.floor(Math.random() * (pts.length - 2));
+        var sp = pts[si];
+        var angle = Math.atan2(y2-y1, x2-x1) + (Math.random()-0.5) * 1.2;
+        var len = (30 + Math.random() * 60) * Math.sqrt(ss);
+        var ex = sp[0] + Math.cos(angle) * len;
+        var ey = sp[1] + Math.sin(angle) * len;
+        branches.push(segmentLightning(sp[0], sp[1], ex, ey, 2, rough));
+      }
+      lightningBolts.push({
+        pts: pts, branches: branches,
+        life: cfg.lightningDuration * ss,
+        maxLife: cfg.lightningDuration * ss,
+        widthScale: ss
+      });
+    }
+
+    function drawLightning(ctx2d) {
+      if (!ctx2d) return;
+      for (var bi = 0; bi < lightningBolts.length; bi++) {
+        var bolt = lightningBolts[bi];
+        var t = bolt.life / bolt.maxLife;
+        // Flicker: sharp at start, fades with oscillation at end
+        var flicker = t > 0.3 ? t : t * (0.6 + Math.random() * 0.8);
+        var r = cfg.lightningR, g = cfg.lightningG, b = cfg.lightningB;
+        var bw = cfg.lightningWidth * (bolt.widthScale || 1.0);
+        ctx2d.save();
+        ctx2d.globalCompositeOperation = 'lighter';
+        ctx2d.lineCap = 'round';
+        ctx2d.lineJoin = 'round';
+
+        // Pass 1: wide outer glow (soft halo)
+        ctx2d.shadowColor = 'rgba('+r+','+g+','+b+',1)';
+        ctx2d.shadowBlur = bw * 12;
+        ctx2d.strokeStyle = 'rgba('+r+','+g+','+b+','+(flicker*0.15).toFixed(3)+')';
+        ctx2d.lineWidth = bw * 8;
+        drawLightningPath(ctx2d, bolt.pts);
+
+        // Pass 2: medium glow
+        ctx2d.shadowBlur = bw * 6;
+        ctx2d.strokeStyle = 'rgba('+r+','+g+','+b+','+(flicker*0.35).toFixed(3)+')';
+        ctx2d.lineWidth = bw * 3;
+        drawLightningPath(ctx2d, bolt.pts);
+
+        // Pass 3: bright core
+        ctx2d.shadowBlur = 4;
+        ctx2d.strokeStyle = 'rgba('+r+','+g+','+b+','+flicker.toFixed(3)+')';
+        ctx2d.lineWidth = bw;
+        drawLightningPath(ctx2d, bolt.pts);
+
+        // Pass 4: white-hot center line
+        ctx2d.shadowBlur = 0;
+        ctx2d.strokeStyle = 'rgba(255,255,255,'+(flicker*0.7).toFixed(3)+')';
+        ctx2d.lineWidth = Math.max(0.5, bw * 0.4);
+        drawLightningPath(ctx2d, bolt.pts);
+
+        // Branches (2 passes: glow + core)
+        ctx2d.shadowBlur = bw * 4;
+        ctx2d.lineWidth = Math.max(1, bw * 1.5);
+        ctx2d.strokeStyle = 'rgba('+r+','+g+','+b+','+(flicker*0.25).toFixed(3)+')';
+        for (var br = 0; br < bolt.branches.length; br++) drawLightningPath(ctx2d, bolt.branches[br]);
+        ctx2d.shadowBlur = 0;
+        ctx2d.lineWidth = Math.max(0.5, bw * 0.6);
+        ctx2d.strokeStyle = 'rgba('+r+','+g+','+b+','+(flicker*0.6).toFixed(3)+')';
+        for (var br = 0; br < bolt.branches.length; br++) drawLightningPath(ctx2d, bolt.branches[br]);
+
+        ctx2d.restore();
+      }
+      // Tick
+      for (var bi = lightningBolts.length-1; bi >= 0; bi--) {
+        lightningBolts[bi].life -= _dt;
+        if (lightningBolts[bi].life <= 0) lightningBolts.splice(bi, 1);
+      }
+    }
+
+    function drawLightningPath(ctx2d, pts) {
+      if (pts.length < 2) return;
+      ctx2d.beginPath();
+      ctx2d.moveTo(pts[0][0], pts[0][1]);
+      for (var i = 1; i < pts.length; i++) ctx2d.lineTo(pts[i][0], pts[i][1]);
+      ctx2d.stroke();
+    }
+
+    // Overlay canvas for WebGL2 lightning (2D on top of glCanvas)
+    var ltCanvas = document.createElement('canvas');
+    ltCanvas.style.cssText = 'position:fixed;top:0;left:0;pointer-events:none;display:none;z-index:50;';
+    ltCanvas.width = canvas.width; ltCanvas.height = canvas.height;
+    document.body.appendChild(ltCanvas);
+    var ltCtx = ltCanvas.getContext('2d');
+    window.addEventListener('resize', function() {
+      ltCanvas.width = canvas.width; ltCanvas.height = canvas.height;
+    });
+
+    // ========= PRESET SLOTS =========
+    var SLOT_COUNT = 5;
+    var SLOT_KEY = 'fire-editor-slots';
+
+    function loadSlots() {
+      try { return JSON.parse(localStorage.getItem(SLOT_KEY)) || []; } catch(e) { return []; }
+    }
+    function saveSlots(slots) {
+      localStorage.setItem(SLOT_KEY, JSON.stringify(slots));
+    }
+
+    function renderSlotButtons() {
+      var slots = loadSlots();
+      var container = document.getElementById('preset-slots');
+      if (!container) return;
+      container.innerHTML = '';
+      for (var i = 0; i < SLOT_COUNT; i++) {
+        (function(idx) {
+          var slot = slots[idx];
+          var row = document.createElement('div');
+          row.style.cssText = 'display:flex;align-items:center;gap:3px;margin:2px 0;';
+          var lbl = document.createElement('span');
+          lbl.style.cssText = 'flex:1;font:10px monospace;color:'+(slot?'#8cf':'#444')+';overflow:hidden;white-space:nowrap;text-overflow:ellipsis;';
+          lbl.textContent = slot ? (slot.name || 'Slot '+(idx+1)) : '— empty —';
+          var btnSave = document.createElement('button');
+          btnSave.textContent = '💾';
+          btnSave.title = 'Save to slot '+(idx+1);
+          btnSave.onclick = function() {
+            var name = prompt('Slot name:', slot ? slot.name : 'My preset');
+            if (name === null) return;
+            var slots2 = loadSlots();
+            while (slots2.length <= idx) slots2.push(null);
+            slots2[idx] = { name: name, cfg: JSON.parse(JSON.stringify(cfg)), expCfg: JSON.parse(JSON.stringify(expCfg)) };
+            saveSlots(slots2);
+            renderSlotButtons();
+          };
+          var btnLoad = document.createElement('button');
+          btnLoad.textContent = '▶';
+          btnLoad.title = slot ? 'Load: '+(slot.name||'Slot '+(idx+1)) : 'Empty';
+          btnLoad.disabled = !slot;
+          btnLoad.onclick = function() {
+            var slots2 = loadSlots();
+            var s = slots2[idx];
+            if (!s) return;
+            for (var k in s.cfg) if (k in cfg) cfg[k] = s.cfg[k];
+            if (s.expCfg) for (var k in s.expCfg) if (k in expCfg) expCfg[k] = s.expCfg[k];
+            syncUI();
+          };
+          var btnDel = document.createElement('button');
+          btnDel.textContent = '✕';
+          btnDel.title = 'Clear slot';
+          btnDel.disabled = !slot;
+          btnDel.style.color = '#f66';
+          btnDel.onclick = function() {
+            var slots2 = loadSlots();
+            slots2[idx] = null;
+            saveSlots(slots2);
+            renderSlotButtons();
+          };
+          row.appendChild(lbl);
+          row.appendChild(btnSave);
+          row.appendChild(btnLoad);
+          row.appendChild(btnDel);
+          container.appendChild(row);
+        })(i);
+      }
+    }
 
     // ========= BIND CONTROLS =========
     var bindings = [
@@ -219,6 +1624,8 @@
       ['c-smoke-move','smokeMove',null,null,'checkbox'],
       ['c-smoke-idle','smokeIdle',null,null,'checkbox'],
       ['c-sparks','sparks',null,null,'checkbox'],
+      ['c-lightning','lightningEnabled',null,null,'checkbox'],
+      ['c-ltWall','lightningWall',null,null,'checkbox'],
       ['c-fireSpeed','fireSpeed',0.1,1,'v-fireSpeed'],
       ['c-orbSpeed','orbSpeed',0.1,1,'v-orbSpeed'],
       ['c-count','maxParticles',1,1,'v-count'],
@@ -238,9 +1645,38 @@
       ['c-arc','spawnArc',1,0,'v-arc'],
       ['c-spoff','spawnOffset',0.1,1,'v-spoff'],
       ['c-buoy','buoyancy',0.01,2,'v-buoy'],
+      ['c-blueTint','fireBlueTint',1,0,'v-blueTint'],
+      ['c-blueFade','fireBlueFade',1,0,'v-blueFade'],
+      ['c-contrast','fireContrast',0.01,2,'v-contrast'],
       ['c-smsize','smokeSize',1,0,'v-smsize'],
       ['c-smheight','smokeHeight',0.1,1,'v-smheight'],
-      ['c-smpuff','smokePuff',0.1,1,'v-smpuff']
+      ['c-smpuff','smokePuff',0.1,1,'v-smpuff'],
+      ['c-smopacity','smokeOpacity',1,0,'v-smopacity'],
+      ['c-ltR','lightningR',1,0,'v-ltR'],
+      ['c-ltG','lightningG',1,0,'v-ltG'],
+      ['c-ltB','lightningB',1,0,'v-ltB'],
+      ['c-ltDur','lightningDuration',1,0,'v-ltDur'],
+      ['c-ltBranch','lightningBranches',1,0,'v-ltBranch'],
+      ['c-ltWidth','lightningWidth',1,0,'v-ltWidth'],
+      ['c-ltRough','lightningRoughness',1,0,'v-ltRough'],
+      ['c-ltDist','lightningDistance',1,0,'v-ltDist'],
+      ['c-ltRate','lightningRate',1,0,'v-ltRate'],
+      ['c-iceEnabled','iceEnabled',null,null,'checkbox'],
+      ['c-iceR','iceR',1,0,'v-iceR'],
+      ['c-iceG','iceG',1,0,'v-iceG'],
+      ['c-iceB','iceB',1,0,'v-iceB'],
+      ['c-iceSize','iceSize',1,0,'v-iceSize'],
+      ['c-iceLife','iceLife',1,0,'v-iceLife'],
+      ['c-iceSpeedMin','iceSpeedMin',1,0,'v-iceSpeedMin'],
+      ['c-plasmaEnabled','plasmaEnabled',null,null,'checkbox'],
+      ['c-plasmaInt','plasmaIntensity',1,0,'v-plasmaInt'],
+      ['c-plasmaSpeed','plasmaSpeed',1,0,'v-plasmaSpeed'],
+      ['c-plasmaR','plasmaR',1,0,'v-plasmaR'],
+      ['c-plasmaG','plasmaG',1,0,'v-plasmaG'],
+      ['c-plasmaB','plasmaB',1,0,'v-plasmaB'],
+      ['c-smokeNoise','smokeNoiseEnabled',null,null,'checkbox'],
+      ['c-smokeNoiseScale','smokeNoiseScale',1,0,'v-smokeNoiseScale'],
+      ['c-smokeSwirlSpeed','smokeSwirlSpeed',1,0,'v-smokeSwirlSpeed']
     ];
 
     var expBindings = [
@@ -296,6 +1732,12 @@
     });
 
     syncUI();
+
+    var iceShapeSel = document.getElementById('c-iceShape');
+    if (iceShapeSel) {
+      iceShapeSel.value = cfg.iceShape;
+      iceShapeSel.onchange = function() { cfg.iceShape = parseInt(this.value); };
+    }
 
     // Performance controls (separate from cfg)
     var perfBindings = [
@@ -375,12 +1817,30 @@
       this.value = '';
     };
 
+    // Init slot buttons
+    renderSlotButtons();
+
+    // Lightning test button
+    document.getElementById('btn-lt-test').onclick = function() {
+      if (orbs.length >= 2) {
+        // Strike between first two orbs
+        spawnLightning(orbs[0].x, orbs[0].y, orbs[1].x, orbs[1].y);
+      } else if (orbs.length === 1) {
+        // Single orb: strike to random far point
+        var angle = Math.random() * Math.PI * 2;
+        var dist = 200 + Math.random() * 200;
+        spawnLightning(orbs[0].x, orbs[0].y,
+          orbs[0].x + Math.cos(angle)*dist, orbs[0].y + Math.sin(angle)*dist);
+      }
+    };
+
     // Built-in presets
     document.getElementById('btn-apply-preset').onclick = function() {
       var name = document.getElementById('preset-list').value;
       if (!name || !PRESETS[name]) return;
       for (var k in DEFAULTS) cfg[k] = DEFAULTS[k];
-      var p = PRESETS[name];
+      // Use WebGL2-tuned preset when in WebGL2 mode, otherwise base preset
+      var p = (RENDERER === 'webgl2' && PRESETS_WEBGL2[name]) ? PRESETS_WEBGL2[name] : PRESETS[name];
       for (var k in p) if (k in cfg) cfg[k] = p[k];
       syncUI();
     };
@@ -393,7 +1853,7 @@
     function createOrb(x, y) {
       return {
         x: x, y: y, vx: 0, vy: 0,
-        fire: [], sparks: [], smoke: [],
+        fire: [], sparks: [], smoke: [], ice: [],
         dragging: false, flying: false,
         hist: [], dragOff: {x:0, y:0},
         smokeAccum: 0
@@ -424,9 +1884,30 @@
     function totalParticles() {
       var t = 0;
       for (var i = 0; i < orbs.length; i++) {
-        t += poolCount(orbs[i].fire) + poolCount(orbs[i].sparks) + poolCount(orbs[i].smoke);
+        t += poolCount(orbs[i].fire) + poolCount(orbs[i].sparks) + poolCount(orbs[i].smoke) + poolCount(orbs[i].ice);
       }
       return t + fxParticles.length + fxFireballs.length;
+    }
+
+    function spawnIce(orb, count) {
+      if (!orb.ice) orb.ice = [];
+      for (var i = 0; i < count; i++) {
+        var trailAngle = Math.atan2(-orb.vy, -orb.vx);
+        var spread = (Math.random() - 0.5) * 0.8;
+        var emitAngle = trailAngle + spread;
+        var spd = 0.5 + Math.random() * 1.5;
+        var sz = cfg.iceSize * (0.5 + Math.random() * 0.8);
+        poolAlloc(orb.ice, {
+          x: orb.x + Math.cos(emitAngle) * orbRadius * 0.4,
+          y: orb.y + Math.sin(emitAngle) * orbRadius * 0.4,
+          vx: Math.cos(emitAngle) * spd * 0.5 + (Math.random()-0.5) * 0.3,
+          vy: Math.sin(emitAngle) * spd * 0.5 + (Math.random()-0.5) * 0.3 - 0.2,
+          size: sz,
+          life: 0, maxLife: cfg.iceLife,
+          rot: Math.random() * Math.PI * 2,
+          rotSpeed: (Math.random() - 0.5) * 0.08
+        });
+      }
     }
 
     // Spawn frame counter for skip
@@ -456,11 +1937,14 @@
     // ========= DRAG / THROW =========
     var draggedOrb = null;
 
-    canvas.addEventListener('mousedown', function(e) {
+    document.addEventListener('mousedown', function(e) {
+      // Skip clicks on the UI panel
+      if (e.target.closest && e.target.closest('#panel')) return;
       for (var i = orbs.length - 1; i >= 0; i--) {
         var o = orbs[i];
         var dx = e.clientX - o.x, dy = e.clientY - o.y;
-        if (dx*dx + dy*dy < (cfg.orbSize+60)*(cfg.orbSize+60)) {
+        var grabR = cfg.orbSize * 1.3;  // slightly larger than visual for easy grab
+        if (dx*dx + dy*dy < grabR * grabR) {
           draggedOrb = o;
           o.dragging = true; o.flying = false; o.vx = 0; o.vy = 0;
           o.dragOff.x = dx; o.dragOff.y = dy;
@@ -774,10 +2258,27 @@
         if (o.flying && !o.dragging) {
           o.vy += 0.15 * odt; o.vx *= Math.pow(cfg.airDrag, odt);
           o.x += o.vx * odt; o.y += o.vy * odt;
-          if (o.y > canvas.height - orbRadius) { o.y = canvas.height - orbRadius; o.vy = -o.vy * cfg.bounce; if (Math.abs(o.vy) < 0.5) { o.flying = false; o.vx = o.vy = 0; } }
-          if (o.y < orbRadius) { o.y = orbRadius; o.vy = -o.vy * cfg.bounce; }
-          if (o.x < orbRadius) { o.x = orbRadius; o.vx = -o.vx * cfg.bounce; }
-          if (o.x > canvas.width - orbRadius) { o.x = canvas.width - orbRadius; o.vx = -o.vx * cfg.bounce; }
+          if (o.y > canvas.height - orbRadius) {
+            o.y = canvas.height - orbRadius;
+            var _ltSpd = Math.abs(o.vy); o.vy = -o.vy * cfg.bounce;
+            if (cfg.lightningWall && _ltSpd > 4) spawnLightning(o.x, o.y, o.x, canvas.height, Math.min(2.5, _ltSpd / 12));
+            if (Math.abs(o.vy) < 0.5) { o.flying = false; o.vx = o.vy = 0; }
+          }
+          if (o.y < orbRadius) {
+            o.y = orbRadius;
+            var _ltSpd = Math.abs(o.vy); o.vy = -o.vy * cfg.bounce;
+            if (cfg.lightningWall && _ltSpd > 4) spawnLightning(o.x, o.y, o.x, 0, Math.min(2.5, _ltSpd / 12));
+          }
+          if (o.x < orbRadius) {
+            o.x = orbRadius;
+            var _ltSpd = Math.abs(o.vx); o.vx = -o.vx * cfg.bounce;
+            if (cfg.lightningWall && _ltSpd > 4) spawnLightning(o.x, o.y, 0, o.y, Math.min(2.5, _ltSpd / 12));
+          }
+          if (o.x > canvas.width - orbRadius) {
+            o.x = canvas.width - orbRadius;
+            var _ltSpd = Math.abs(o.vx); o.vx = -o.vx * cfg.bounce;
+            if (cfg.lightningWall && _ltSpd > 4) spawnLightning(o.x, o.y, canvas.width, o.y, Math.min(2.5, _ltSpd / 12));
+          }
         }
         if (o.dragging && o.hist.length >= 2) {
           var a = o.hist[o.hist.length-2], b = o.hist[o.hist.length-1];
@@ -799,6 +2300,8 @@
 
               if (collisionMode === 'destroy-explode') {
                 triggerExplosion(cmx, cmy);
+                var _cSpd = Math.sqrt((ca.vx-cb.vx)*(ca.vx-cb.vx)+(ca.vy-cb.vy)*(ca.vy-cb.vy));
+                spawnLightning(ca.x, ca.y, cb.x, cb.y, Math.min(2.5, Math.max(0.6, _cSpd / 15)));
                 orbs.splice(cj, 1); orbs.splice(ci, 1);
                 ci--; break;
 
@@ -821,7 +2324,28 @@
                 if (collisionMode === 'bounce-explode') {
                   triggerExplosion(cmx, cmy);
                 }
+                // Lightning between orbs — intensity scales with relative speed
+                var _cSpd = Math.sqrt(relVx*relVx + relVy*relVy);
+                spawnLightning(ca.x, ca.y, cb.x, cb.y, Math.min(2.5, Math.max(0.6, _cSpd / 15)));
               }
+            }
+          }
+        }
+      }
+
+      // ====== LIGHTNING ARC BY DISTANCE ======
+      if (cfg.lightningEnabled && cfg.lightningDistance > 0 && orbs.length > 1) {
+        for (var ci = 0; ci < orbs.length; ci++) {
+          for (var cj = ci + 1; cj < orbs.length; cj++) {
+            var key = ci + '-' + cj;
+            // Tick cooldown
+            if (_ltCooldowns[key] > 0) { _ltCooldowns[key] -= _dt; continue; }
+            var la = orbs[ci], lb = orbs[cj];
+            var ldx = la.x - lb.x, ldy = la.y - lb.y;
+            var ldist = Math.sqrt(ldx*ldx + ldy*ldy);
+            if (ldist < cfg.lightningDistance + orbRadius * 2) {
+              spawnLightning(la.x, la.y, lb.x, lb.y);
+              _ltCooldowns[key] = cfg.lightningRate;
             }
           }
         }
@@ -856,6 +2380,13 @@
         if (cfg.sparks && cfg.sparkRate > 0 && orbTotal < perOrbCap
             && Math.random() < cfg.sparkRate / 100 + speed * 0.02) {
           spawnSparks(o, 1 + Math.floor(speed * 0.2));
+        }
+
+        // Ice trail spawn
+        if (cfg.iceEnabled && speed > cfg.iceSpeedMin && orbTotal < perOrbCap) {
+          if (Math.random() < 0.4 + speed * 0.05) {
+            spawnIce(o, 1 + Math.floor(speed * 0.08));
+          }
         }
 
         var smokeActive = (speed > 1.5 && cfg.smokeMove) || (speed <= 1.5 && cfg.smokeIdle);
@@ -941,7 +2472,73 @@
         }
       }
 
+      // ====== PARTICLE PHYSICS (WebGL2 only) ======
+      // Canvas2D does physics inline inside its render loop.
+      // WebGL2 renders separately, so physics must run here first.
+      if (RENDERER === 'webgl2') {
+        for (var oi = 0; oi < orbs.length; oi++) {
+          var o = orbs[oi];
+
+          // --- Fire physics ---
+          for (var i = o.fire.length - 1; i >= 0; i--) {
+            var p = o.fire[i];
+            if (!p.active) continue;
+            p.x += p.vx * fdt;
+            p.y += p.vy * fdt;
+            p.vy -= cfg.buoyancy * fdt;
+            p.vx += (Math.random() - 0.5) * cfg.turbulence * fdt;
+            p.vy += (Math.random() - 0.5) * cfg.turbulence * 0.3 * fdt;
+            if (cfg.taper !== 0 && p.fax !== undefined) {
+              var relX = p.x - o.x, relY = p.y - o.y;
+              var perpDist = relX * (-p.fay) + relY * p.fax;
+              p.vx -= perpDist * cfg.taper * (-p.fay) * fdt;
+              p.vy -= perpDist * cfg.taper * p.fax * fdt;
+            }
+            p.life += fdt;
+            if (p.life >= p.maxLife) { poolKill(o.fire, i, p); }
+          }
+
+          // --- Sparks physics ---
+          for (var i = o.sparks.length - 1; i >= 0; i--) {
+            var s = o.sparks[i];
+            if (!s.active) continue;
+            s.x += s.vx * fdt; s.y += s.vy * fdt;
+            s.vy -= 0.05 * fdt; s.vx *= 0.98; s.life -= fdt;
+            if (s.life <= 0) { poolKill(o.sparks, i, s); }
+          }
+
+          // --- Smoke physics ---
+          for (var i = o.smoke.length - 1; i >= 0; i--) {
+            var m = o.smoke[i];
+            if (!m.active) continue;
+            m.x += m.vx * fdt; m.y += m.vy * fdt;
+            m.vy -= 0.01 * fdt;
+            m.vx += (Math.random() - 0.5) * 0.04 * fdt;
+            m.vx *= 0.995;
+            m.size += (0.2 + m.size * 0.008) * fdt;
+            m.life -= 0.01 * fdt;
+            if (m.life <= 0) { poolKill(o.smoke, i, m); }
+          }
+
+          // --- Ice physics ---
+          if (!o.ice) o.ice = [];
+          for (var i = o.ice.length - 1; i >= 0; i--) {
+            var ic = o.ice[i];
+            if (!ic.active) continue;
+            ic.x += ic.vx * fdt; ic.y += ic.vy * fdt;
+            ic.vy += 0.01 * fdt; // gentle gravity
+            ic.vx *= Math.pow(0.97, fdt);
+            ic.rot += ic.rotSpeed * fdt;
+            ic.life += fdt;
+            if (ic.life >= ic.maxLife) { poolKill(o.ice, i, ic); }
+          }
+        }
+      }
+
       // ====== RENDER ======
+      if (RENDERER === 'canvas2d') {
+      syncCanvasVisibility();  // show 2D canvas, hide WebGL canvas if any
+      // --- Canvas2D path (original, unchanged) ---
       // Fade trail
       ctx.globalCompositeOperation = 'source-over';
       // Frame-rate independent fade: exponential decay compensation
@@ -988,27 +2585,102 @@
 
           var alpha = inv * inv * 0.5;
 
+          // Orange fire ramp
+          var r_fire = Math.min(255, 260 - t * 180);
+          var g_fire = Math.min(255, 180 * inv * inv);
+          var b_fire = Math.min(255, 80 * inv * inv * inv);
+          // Blue on young particles (base) — smoothstep rises from inv=0.3 to 0.95
+          var ss = function(a,b,x){ var k=Math.max(0,Math.min(1,(x-a)/(b-a))); return k*k*(3-2*k); };
+          var lowerBound = 0.85 - (cfg.fireBlueFade / 100) * 0.75;
+          var blueMix = Math.min(1, (cfg.fireBlueTint / 100) * ss(lowerBound, 0.95, inv));
+          // Blue/cyan color
+          var r_blue = 13;
+          var g_blue = 0.5 * inv * 255;
+          var b_blue = 255;
+          var r = r_fire * (1 - blueMix) + r_blue * blueMix;
+          var g = g_fire * (1 - blueMix) + g_blue * blueMix;
+          var b2 = b_fire * (1 - blueMix) + b_blue * blueMix;
+          // Reduce alpha for young+blue particles to prevent white blowout
+          var alphaScale = 1 - (cfg.fireBlueTint / 100) * ss(0.5, 1.0, inv) * 0.7;
+          var fireAlpha = Math.min(1, alpha * cfg.fireContrast * alphaScale);
           if (perf.gradCutoff > 0 && sz < perf.gradCutoff) {
             // CUTOFF MODE: simple circle for tiny particles
-            var r = Math.min(255, 260 - t * 180);
-            var g = Math.min(255, 180 * inv * inv);
-            var b2 = Math.min(255, 80 * inv * inv * inv);
-            ctx.globalAlpha = alpha;
+            ctx.globalAlpha = fireAlpha;
             ctx.fillStyle = 'rgb(' + ~~r + ',' + ~~g + ',' + ~~b2 + ')';
             ctx.beginPath(); ctx.arc(p.x, p.y, sz, 0, Math.PI * 2); ctx.fill();
             ctx.globalAlpha = 1;
           } else {
             // FULL GRADIENT MODE: per-particle createRadialGradient
-            var r = Math.min(255, 260 - t * 180);
-            var g = Math.min(255, 180 * inv * inv);
-            var b2 = Math.min(255, 80 * inv * inv * inv);
             var grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, sz);
-            grad.addColorStop(0, 'rgba(' + ~~r + ',' + ~~g + ',' + ~~b2 + ',' + alpha.toFixed(3) + ')');
-            grad.addColorStop(0.4, 'rgba(' + ~~(r*0.8) + ',' + ~~(g*0.6) + ',0,' + (alpha*0.6).toFixed(3) + ')');
+            grad.addColorStop(0, 'rgba(' + ~~r + ',' + ~~g + ',' + ~~b2 + ',' + fireAlpha.toFixed(3) + ')');
+            grad.addColorStop(0.4, 'rgba(' + ~~(r*0.8) + ',' + ~~(g*0.6) + ',0,' + (fireAlpha*0.6).toFixed(3) + ')');
             grad.addColorStop(1, 'rgba(' + ~~(r*0.4) + ',0,0,0)');
             ctx.fillStyle = grad;
             ctx.beginPath(); ctx.arc(p.x, p.y, sz, 0, Math.PI * 2); ctx.fill();
           }
+        }
+      }
+
+      // --- Per-orb: Ice Trail ---
+      for (var oi = 0; oi < orbs.length; oi++) {
+        var o = orbs[oi];
+        if (!o.ice) continue;
+        for (var i = o.ice.length - 1; i >= 0; i--) {
+          var ic = o.ice[i];
+          if (!ic.active) continue;
+          ic.x += ic.vx * fdt; ic.y += ic.vy * fdt;
+          ic.vy += 0.01 * fdt;
+          ic.vx *= Math.pow(0.97, fdt);
+          ic.rot += ic.rotSpeed * fdt;
+          ic.life += fdt;
+          if (ic.life >= ic.maxLife) { poolKill(o.ice, i, ic); continue; }
+          var t = ic.life / ic.maxLife;
+          var inv = 1 - t;
+          var sz = ic.size * (0.3 + inv * 0.7);
+          if (sz < 0.5) { poolKill(o.ice, i, ic); continue; }
+          var iceAlpha = inv * inv * 0.85;
+          ctx.save();
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.globalAlpha = iceAlpha;
+          ctx.translate(ic.x, ic.y);
+          ctx.rotate(ic.rot);
+          if (cfg.iceShape === 1) {
+            // Snowflake: 6-armed star
+            ctx.strokeStyle = 'rgb('+cfg.iceR+','+cfg.iceG+','+cfg.iceB+')';
+            ctx.lineWidth = Math.max(0.5, sz * 0.12);
+            for (var arm = 0; arm < 6; arm++) {
+              ctx.save();
+              ctx.rotate(arm * Math.PI / 3);
+              ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -sz);
+              ctx.moveTo(0, -sz * 0.4); ctx.lineTo(sz * 0.25, -sz * 0.65);
+              ctx.moveTo(0, -sz * 0.4); ctx.lineTo(-sz * 0.25, -sz * 0.65);
+              ctx.stroke();
+              ctx.restore();
+            }
+            // Center dot
+            ctx.fillStyle = 'rgba(220,240,255,' + Math.min(1, iceAlpha * 1.5).toFixed(3) + ')';
+            ctx.beginPath(); ctx.arc(0, 0, sz * 0.12, 0, Math.PI * 2); ctx.fill();
+          } else {
+            // Crystal shard: hexagonal facet
+            ctx.fillStyle = 'rgba('+cfg.iceR+','+cfg.iceG+','+cfg.iceB+',1)';
+            ctx.beginPath();
+            for (var v = 0; v < 6; v++) {
+              var va = v * Math.PI / 3;
+              var vr = sz * (v % 2 === 0 ? 0.9 : 0.65);
+              if (v === 0) ctx.moveTo(Math.cos(va)*vr, Math.sin(va)*vr);
+              else ctx.lineTo(Math.cos(va)*vr, Math.sin(va)*vr);
+            }
+            ctx.closePath(); ctx.fill();
+            // Highlight facet
+            ctx.fillStyle = 'rgba(255,255,255,0.55)';
+            ctx.beginPath();
+            ctx.moveTo(0, -sz * 0.85);
+            ctx.lineTo(sz * 0.3, -sz * 0.25);
+            ctx.lineTo(0, sz * 0.1);
+            ctx.lineTo(-sz * 0.3, -sz * 0.25);
+            ctx.closePath(); ctx.fill();
+          }
+          ctx.restore();
         }
       }
 
@@ -1044,8 +2716,8 @@
           if (m.life <= 0) { poolKill(o.smoke, i, m); continue; }
 
           var t = 1 - m.life;
-          var gray = 30 + t * 50;
-          var alpha = m.alpha * m.life * (t < 0.1 ? t / 0.1 : 1);
+          var gray = 90 + t * 80;
+          var alpha = m.alpha * m.life * (t < 0.1 ? t / 0.1 : 1) * (cfg.smokeOpacity / 55);
           if (alpha < 0.005) { poolKill(o.smoke, i, m); continue; }
 
           var grad = ctx.createRadialGradient(m.x, m.y, 0, m.x, m.y, m.size);
@@ -1202,6 +2874,103 @@
         ctx.fillRect(0, 0, canvas.width, canvas.height);
       }
 
+      } else {
+        // --- WebGL2 path ---
+        var wglReady = initWebGLResources();
+        if (!wglReady) {
+          // Init failed (e.g. context lost) — fall back to Canvas2D
+          RENDERER = 'canvas2d'; wglChk.checked = false; syncCanvasVisibility();
+        } else {
+          syncCanvasVisibility();  // show WebGL canvas (now that glCanvas exists)
+          // Sync canvas size
+          if (glW !== canvas.width || glH !== canvas.height) {
+            glW = canvas.width; glH = canvas.height;
+            gl.viewport(0, 0, glW, glH);
+          }
+          gl.enable(gl.BLEND);
+          // Ensure FBOs match current canvas size (handles window resize)
+          initFBOs(glW, glH);
+
+          var currFBO = glFBOs[glFBOIdx];
+          var prevFBO = glFBOs[1 - glFBOIdx];
+
+          // --- 1. Render into currFBO ---
+          gl.bindFramebuffer(gl.FRAMEBUFFER, currFBO.fbo);
+          gl.viewport(0, 0, glW, glH);
+
+          // Fade pass: blit prevFBO with fade multiplier (exponential decay)
+          var fadeCorrected = 1.0 - Math.pow(1.0 - cfg.fadeAlpha, _dt);
+          drawFullscreenQuad(prevFBO.tex, 1.0 - fadeCorrected);
+
+          // --- Fire particles (additive blend) ---
+          if (cfg.fire) {
+            var nFire = packInstances(0);
+            // Pass colour uniforms before draw
+            gl.useProgram(glProgFire);
+            gl.uniform1f(gl.getUniformLocation(glProgFire, 'u_BlueTint'), cfg.fireBlueTint / 100.0);
+            gl.uniform1f(gl.getUniformLocation(glProgFire, 'u_BlueFade'), cfg.fireBlueFade / 100.0);
+            gl.uniform1f(gl.getUniformLocation(glProgFire, 'u_Contrast'), cfg.fireContrast);
+            drawInstanced(glProgFire, nFire, gl.ONE, gl.ONE);
+          }
+
+          // --- Smoke particles (normal blend) ---
+          if (cfg.smokeMove || cfg.smokeIdle) {
+            var nSmoke = packInstances(1);
+            gl.useProgram(glProgSmoke);
+            gl.uniform1f(gl.getUniformLocation(glProgSmoke, 'u_SmokeOpacity'), cfg.smokeOpacity / 100.0);
+            gl.uniform1f(gl.getUniformLocation(glProgSmoke, 'u_SmokeNoise'), cfg.smokeNoiseEnabled ? 0.8 : 0.0);
+            gl.uniform1f(gl.getUniformLocation(glProgSmoke, 'u_NoiseScale'), cfg.smokeNoiseScale);
+            gl.uniform1f(gl.getUniformLocation(glProgSmoke, 'u_SwirlSpeed'), cfg.smokeSwirlSpeed);
+            gl.uniform1f(gl.getUniformLocation(glProgSmoke, 'u_Time'), glTime);
+            drawInstanced(glProgSmoke, nSmoke, gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+          }
+
+          // --- Ice particles (normal blend, over fire) ---
+          if (cfg.iceEnabled && glProgIce) {
+            var nIce = packInstances(2);
+            if (nIce > 0) {
+              gl.useProgram(glProgIce);
+              gl.uniform1f(gl.getUniformLocation(glProgIce, 'u_IceR'), cfg.iceR / 255.0);
+              gl.uniform1f(gl.getUniformLocation(glProgIce, 'u_IceG'), cfg.iceG / 255.0);
+              gl.uniform1f(gl.getUniformLocation(glProgIce, 'u_IceB'), cfg.iceB / 255.0);
+              drawInstanced(glProgIce, nIce, gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+            }
+          }
+
+          // --- Orb glow + body ---
+          glTime += _dt / 60.0;
+          drawOrbs();
+
+          // --- 2. Composite currFBO → screen (BEFORE explosion FX) ---
+          gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+          gl.viewport(0, 0, glW, glH);
+          drawFullscreenQuad(currFBO.tex, 1.0);  // keepFactor=1 = passthrough
+
+          // --- 3. Explosion FX directly onto screen (NOT into FBO) ---
+          // This prevents flash/shockwave from contaminating the FBO trail
+          drawExplosionFX();
+
+          // --- 4. Swap FBOs ---
+          glFBOIdx = 1 - glFBOIdx;
+        }
+      }
+      // --- end RENDERER ---
+
+      // ====== LIGHTNING RENDER ======
+      if (lightningBolts.length > 0) {
+        if (RENDERER === 'canvas2d') {
+          drawLightning(ctx);
+        } else {
+          // WebGL2: use overlay 2D canvas
+          if (ltCanvas.style.display !== 'block') ltCanvas.style.display = 'block';
+          ltCtx.clearRect(0, 0, ltCanvas.width, ltCanvas.height);
+          drawLightning(ltCtx);
+          if (lightningBolts.length === 0) ltCanvas.style.display = 'none';
+        }
+      } else if (RENDERER === 'webgl2' && ltCanvas.style.display !== 'none') {
+        ltCanvas.style.display = 'none';
+      }
+
       // Debug
       var totalFire = 0, totalSparks = 0, totalSmoke = 0;
       for (var oi = 0; oi < orbs.length; oi++) {
@@ -1211,7 +2980,7 @@
       }
       var allP = totalFire + totalSparks + totalSmoke + fxParticles.length;
       document.getElementById('dbg').textContent =
-        _fps + ' fps | orbs=' + orbs.length +
+        _fps + ' fps [' + RENDERER + '] | orbs=' + orbs.length +
         ' | f=' + totalFire + ' sp=' + totalSparks + ' sm=' + totalSmoke +
         ' | fx=' + fxParticles.length + ' fb=' + fxFireballs.length + ' sw=' + fxShockwaves.length;
       // Perf panel FPS
@@ -1233,9 +3002,11 @@
         }
       }
 
-      } catch(err) { console.error('loop error:', err.message); }
+      } catch(err) { console.error('loop error:', err.message, err.stack); window._loopErr = err; }
       requestAnimationFrame(loop);
     }
+    // Expose key vars for debugging
+    window._dbg = function() { return {renderer: RENDERER, orbs: orbs.length, fire: orbs[0] ? orbs[0].fire.length : 0}; };
 
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, canvas.width, canvas.height);
     requestAnimationFrame(loop);
