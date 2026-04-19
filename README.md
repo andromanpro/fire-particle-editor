@@ -7,7 +7,7 @@ Single-file HTML · zero dependencies · MIT
 
 Живая песочница для лепки пламени на орбе: искры, форма конуса, скорость частиц, дым, таперинг, бликующий трейл. Настройки применяются сразу — тюнишь и видишь результат. Семь готовых пресетов (lava / torch / candle / camp-fire / plasma / inferno + rename-friendly slot), можно экспортировать свои.
 
-Используется как инструмент при разработке [**lava-orb**](http://192.168.1.130:3000/androman/lava-orb) — оттачивает параметры огня, которые потом копируются в основную библиотеку.
+Используется как инструмент при разработке [**lava-orb**](https://github.com/andromanpro/lava-orb) — оттачивает параметры огня, которые потом копируются в основную библиотеку.
 
 ![screenshot](media/screenshot.png)
 *UI редактора — тонкая настройка огня через 25+ слайдеров, селектор пресетов, переключатель Canvas/WebGL, выбор фона.*
@@ -22,7 +22,7 @@ Single-file HTML · zero dependencies · MIT
 - 🎨 **Gradient fire palette** — 4 цвета с интерполяцией по age частицы
 - ❄️ **Ice trail** — альтернативный трейл для холодного орба
 - 🔷 **Plasma orb mode** — режим плазменного шара с орбитальными частицами
-- 🖼️ **Backgrounds** — Ocean, Space, Abstract (синхронизированы с [shared-backgrounds](http://192.168.1.130:3000/androman/shared-backgrounds))
+- 🖼️ **Backgrounds** — Ocean, Space, Abstract (синхронизированы с [shared-backgrounds](https://github.com/andromanpro/shared-backgrounds))
 - 📦 **Пресеты** — 7 готовых (`torch`, `candle`, `lava`, `camp fire`, `inferno`, `plasma`, ...)
 - 💾 **Export/Import JSON** — сохранить свои настройки
 
@@ -42,7 +42,7 @@ Single-file HTML · zero dependencies · MIT
 ## Запуск
 
 ```bash
-git clone http://192.168.1.130:3000/androman/fire-particle-editor
+git clone https://github.com/andromanpro/fire-particle-editor
 cd fire-particle-editor
 python -m http.server 8879
 # → http://localhost:8879/
@@ -76,9 +76,9 @@ python -m http.server 8879
 
 ## Связанные проекты
 
-- [**lava-orb**](http://192.168.1.130:3000/androman/lava-orb) — основная библиотека, использует настройки из этого редактора
-- [**liquid-orb-editor**](http://192.168.1.130:3000/androman/liquid-orb-editor) — аналогичный редактор для жидкости
-- [**shared-backgrounds**](http://192.168.1.130:3000/androman/shared-backgrounds) — коллекция WebGL2-фонов
+- [**lava-orb**](https://github.com/andromanpro/lava-orb) — основная библиотека, использует настройки из этого редактора
+- [**liquid-orb-editor**](https://github.com/andromanpro/liquid-orb-editor) — аналогичный редактор для жидкости
+- [**shared-backgrounds**](https://github.com/andromanpro/shared-backgrounds) — коллекция WebGL2-фонов
 
 ---
 
@@ -92,12 +92,12 @@ python -m http.server 8879
 
 > **Interactive editor for particle-based fire simulation.** Canvas 2D + WebGL 2, single-file HTML, zero dependencies, MIT.
 
-Sandbox for sculpting fire on an orb — sparks, cone shape, velocity, smoke, tapering, trails. 7 ready presets (torch / candle / lava / camp fire / inferno / plasma / ...), JSON export/import. Used to tune fire parameters for [**lava-orb**](http://192.168.1.130:3000/androman/lava-orb).
+Sandbox for sculpting fire on an orb — sparks, cone shape, velocity, smoke, tapering, trails. 7 ready presets (torch / candle / lava / camp fire / inferno / plasma / ...), JSON export/import. Used to tune fire parameters for [**lava-orb**](https://github.com/andromanpro/lava-orb).
 
 ### Run
 
 ```bash
-git clone http://192.168.1.130:3000/androman/fire-particle-editor
+git clone https://github.com/andromanpro/fire-particle-editor
 cd fire-particle-editor
 python -m http.server 8879
 # → http://localhost:8879/
