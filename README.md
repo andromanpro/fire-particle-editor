@@ -102,3 +102,7 @@ cd fire-particle-editor
 python -m http.server 8879
 # → http://localhost:8879/
 ```
+
+---
+
+🌐 [androman.pro](https://androman.pro) · ✈ [Telegram](https://t.me/andromanpro1c)
